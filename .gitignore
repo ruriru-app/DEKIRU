@@ -1,0 +1,14 @@
+# 家庭用の教材データは公開しない
+*.bmp
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.pdf
+*.csv
+*.xlsx
+*.zip
+
+# OS・編集環境
+.DS_Store
+Thumbs.db

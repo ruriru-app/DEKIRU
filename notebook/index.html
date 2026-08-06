@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="問題画像のPNG変換、判定済みCSVの読込・編集、学年別配色の表紙作成ができるDEKIRUノート作成ツールです。"
+    />
+    <title>DEKIRUノート v0.5.1｜見開き印刷レイアウト</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand-wrap">
+        <a class="brand" href="#top" aria-label="DEKIRUノート ホーム">
+          <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
+        </a>
+        <span class="version">v0.5.1</span>
+      </div>
+      <p class="tagline">紙で学ぶ良さはそのままに。作る手間だけをデジタルで。</p>
+    </header>
+
+    <main id="top" class="app-shell">
+      <section class="hero" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">画像準備ツール</p>
+          <h1 id="page-title">問題画像を、まとめてPNGに。</h1>
+          <p class="hero-copy">
+            BMP・JPG・WEBPをPNGへ変換し、指定した番号から順番に名前を付けて、ひとつのZIPにまとめます。
+          </p>
+        </div>
+        <div class="privacy-card" role="note">
+          <span class="privacy-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>画像は外部へ送信されません</strong>
+            <span>変換とZIP作成は、この端末のブラウザ内だけで行います。</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="workflow-card" aria-labelledby="select-title">
+        <div class="step-heading">
+          <span class="step-number">1</span>
+          <div>
+            <h2 id="select-title">問題画像を選ぶ</h2>
+            <p>フォルダごと、または複数の画像をまとめて選べます。</p>
+          </div>
+        </div>
+
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-describedby="file-help">
+          <div class="drop-mark" aria-hidden="true">＋</div>
+          <strong>ここに画像をドロップ</strong>
+          <span>または、下のボタンから選択してください</span>
+          <div class="picker-actions">
+            <label class="button button-primary" for="folder-input">フォルダを選ぶ</label>
+            <label class="button button-secondary" for="files-input">画像を選ぶ</label>
+          </div>
+          <input
+            id="folder-input"
+            class="visually-hidden"
+            type="file"
+            accept=".bmp,.png,.jpg,.jpeg,.webp,image/bmp,image/png,image/jpeg,image/webp"
+            webkitdirectory
+            multiple
+          />
+          <input
+            id="files-input"
+            class="visually-hidden"
+            type="file"
+            accept=".bmp,.png,.jpg,.jpeg,.webp,image/bmp,image/png,image/jpeg,image/webp"
+            multiple
+          />
+          <small id="file-help">対応形式：BMP / PNG / JPG / JPEG / WEBP</small>
+        </div>
+
+        <div id="selection-message" class="selection-message" aria-live="polite"></div>
+      </section>
+
+      <section class="workflow-card" aria-labelledby="settings-title">
+        <div class="step-heading">
+          <span class="step-number">2</span>
+          <div>
+            <h2 id="settings-title">番号と並び順を決める</h2>
+            <p>入力した番号の桁数を保ったまま、順番にファイル名を付けます。</p>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <label class="field">
+            <span>開始番号</span>
+            <input id="start-number" type="text" value="001" inputmode="numeric" autocomplete="off" />
+            <small>例：085 → 085.png、086.png、087.png…</small>
+          </label>
+          <label class="field">
+            <span>並び順</span>
+            <select id="sort-order">
+              <option value="date">保存日時が古い順</option>
+              <option value="name">元のファイル名順</option>
+              <option value="selected">選択した順</option>
+            </select>
+            <small>同じ日時の画像は、ファイル名順で並びます。</small>
+          </label>
+        </div>
+        <p id="number-error" class="field-error" role="alert"></p>
+      </section>
+
+      <section class="workflow-card preview-card" aria-labelledby="preview-title">
+        <div class="preview-header">
+          <div class="step-heading compact">
+            <span class="step-number">3</span>
+            <div>
+              <h2 id="preview-title">変換後の名前を確認する</h2>
+              <p>PNGは画質を変えず、そのままZIPへ入れます。</p>
+            </div>
+          </div>
+          <button id="clear-button" class="text-button" type="button" disabled>すべて取り消す</button>
+        </div>
+
+        <div id="empty-state" class="empty-state">
+          <span aria-hidden="true">001.png</span>
+          <p>画像を選ぶと、ここに変換後のファイル名が表示されます。</p>
+        </div>
+
+        <div id="file-summary" class="file-summary" hidden></div>
+        <div id="preview-list" class="preview-list" role="list" aria-label="変換予定の画像"></div>
+      </section>
+
+      <section class="export-card" aria-labelledby="export-title">
+        <div>
+          <p class="eyebrow">準備ができたら</p>
+          <h2 id="export-title">PNGをZIPで保存</h2>
+          <p id="export-description">画像を選択すると保存できます。</p>
+        </div>
+        <button id="export-button" class="button button-export" type="button" disabled>
+          PNGに変換してZIP保存
+        </button>
+        <div id="progress-wrap" class="progress-wrap" hidden>
+          <div class="progress-track" aria-hidden="true">
+            <div id="progress-bar" class="progress-bar"></div>
+          </div>
+          <p id="progress-text" aria-live="polite">準備しています…</p>
+        </div>
+        <p id="result-message" class="result-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="workflow-card info-builder" aria-labelledby="info-title">
+        <div class="preview-header">
+          <div class="step-heading">
+            <span class="step-number">4</span>
+            <div>
+              <div class="title-with-badge">
+                <h2 id="info-title">問題情報を作る・読み込む</h2>
+                <span class="new-badge">v0.4.2</span>
+              </div>
+              <p>ひな形を作るほか、判定済みCSVを読み込んで、教材名・単元・判定結果をまとめて反映できます。</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="info-locked" class="info-locked">
+          <strong>先に問題画像を選んでください</strong>
+          <span>画像数と開始番号から、問題番号の範囲を自動で決めます。</span>
+        </div>
+
+        <div id="info-content" hidden>
+          <div class="csv-import">
+            <div>
+              <span class="import-kicker">判定が終わっている場合</span>
+              <strong>判定済みCSVを読み込む</strong>
+              <span>問題番号を照合し、分類・タイトル・時間・難易度・ヒントを一覧へ戻します。</span>
+            </div>
+            <label class="button button-primary" for="csv-input">CSVを選ぶ</label>
+            <input id="csv-input" class="visually-hidden" type="file" accept=".csv,text/csv" />
+          </div>
+          <p id="csv-import-message" class="csv-message" role="status" aria-live="polite"></p>
+
+          <div class="book-fields">
+            <label class="field">
+              <span>教材名</span>
+              <input id="book-name" type="text" placeholder="例：中学数学 最高水準問題集プラス" />
+            </label>
+            <label class="field">
+              <span>学年（共通／概要）</span>
+              <input id="grade-name" type="text" placeholder="例：中学3年" />
+            </label>
+            <label class="field">
+              <span>章名</span>
+              <input id="chapter-name" type="text" placeholder="例：第2章 方程式" />
+            </label>
+          </div>
+
+          <div class="unit-editor">
+            <div class="subsection-heading">
+              <div>
+                <h3>単元区切り</h3>
+                <p>各単元が始まる問題番号と単元名を入力してください。終了番号は自動計算します。</p>
+              </div>
+              <button id="add-unit-button" class="button button-secondary button-small" type="button">単元を追加</button>
+            </div>
+            <div class="unit-labels" aria-hidden="true">
+              <span>開始番号</span><span>終了番号</span><span>単元名</span><span></span>
+            </div>
+            <div id="unit-list" class="unit-list"></div>
+            <p id="unit-error" class="field-error" role="alert"></p>
+          </div>
+
+          <div class="problem-editor">
+            <div class="subsection-heading">
+              <div>
+                <h3>問題情報一覧</h3>
+                <p>読み込んだ判定結果を確認・修正できます。変更した内容は保存するCSVへ反映されます。</p>
+              </div>
+              <span id="problem-range" class="range-badge"></span>
+            </div>
+
+            <div class="grade-legend" aria-label="表紙で使用する学年別の色">
+              <strong>表紙の学年色</strong>
+              <span class="grade-chip grade-one">１年生</span>
+              <span class="grade-chip grade-two">２年生</span>
+              <span class="grade-chip grade-three">３年生</span>
+              <small>セルの背景色に使います。分類は文字情報として残します。</small>
+            </div>
+
+            <div class="table-scroll" tabindex="0" aria-label="問題情報一覧。横方向にスクロールできます。">
+              <table class="problem-table">
+                <thead>
+                  <tr>
+                    <th scope="col">番号</th>
+                    <th scope="col">画像</th>
+                    <th scope="col">単元</th>
+                    <th scope="col">学年</th>
+                    <th scope="col">分類</th>
+                    <th scope="col">タイトル</th>
+                    <th scope="col">目標</th>
+                    <th scope="col">許容</th>
+                    <th scope="col">難易度</th>
+                    <th scope="col">ヒント</th>
+                  </tr>
+                </thead>
+                <tbody id="problem-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="csv-export">
+            <div>
+              <strong>Excelで開けるCSVを保存</strong>
+              <span>問題番号・画像名・章・単元と、入力した問題情報をまとめます。</span>
+            </div>
+            <button id="csv-button" class="button button-primary" type="button">問題情報CSVを保存</button>
+          </div>
+          <p id="csv-message" class="csv-message" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="workflow-card cover-builder" aria-labelledby="cover-title-heading">
+        <div class="preview-header">
+          <div class="step-heading">
+            <span class="step-number">5</span>
+            <div>
+              <div class="title-with-badge">
+                <h2 id="cover-title-heading">進捗がひと目で分かる表紙を作る</h2>
+                <span class="new-badge">v0.4.2</span>
+              </div>
+              <p>問題番号と単元を1ページにまとめ、セルの背景色を学年ごとに自動で切り替えます。</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="cover-locked" class="info-locked">
+          <strong>先に問題画像と問題情報を準備してください</strong>
+          <span>判定済みCSVを読み込むと、教材名・章・単元・学年色を自動反映できます。</span>
+        </div>
+
+        <div id="cover-content" hidden>
+          <div class="cover-fields">
+            <label class="field">
+              <span>表紙の上段</span>
+              <input id="cover-top-line" type="text" placeholder="例：最高水準問題集プラス 中学数学" />
+            </label>
+            <label class="field">
+              <span>表紙のタイトル</span>
+              <input id="cover-main-title" type="text" placeholder="例：第2章 方程式 解き直しノート" />
+            </label>
+            <label class="field">
+              <span>名前（空欄でも可）</span>
+              <input id="cover-name" type="text" placeholder="印刷後に手書きできます" />
+            </label>
+            <label class="field">
+              <span>下部のメモ・ルール欄</span>
+              <select id="cover-footer-mode">
+                <option value="auto">自動（マス優先）</option>
+                <option value="show">表示する</option>
+                <option value="hide">表示しない</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="cover-rules-field">
+            <span>シールのルール</span>
+            <textarea id="cover-rules" rows="3" placeholder="空欄なら、手書き用の罫線を3本表示します。入力例：上段＝スラスラ解けたらシール"></textarea>
+          </label>
+
+          <div class="cover-summary" aria-live="polite">
+            <div>
+              <strong id="cover-range">—</strong>
+              <span id="cover-layout-note">問題情報を読み込むと表紙の構成が表示されます。</span>
+            </div>
+            <div class="cover-grade-legend" aria-label="学年別の表紙色">
+              <span class="grade-chip grade-one">１年生</span>
+              <span class="grade-chip grade-two">２年生</span>
+              <span class="grade-chip grade-three">３年生</span>
+            </div>
+          </div>
+
+          <div class="cover-actions">
+            <button id="cover-preview-button" class="button button-secondary" type="button">表紙を開いて確認</button>
+            <button id="cover-download-button" class="button button-primary" type="button">表紙HTMLを保存</button>
+          </div>
+          <p id="cover-message" class="csv-message" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="workflow-card notebook-builder" aria-labelledby="notebook-title-heading">
+        <div class="preview-header">
+          <div class="step-heading">
+            <span class="step-number">6</span>
+            <div>
+              <div class="title-with-badge">
+                <h2 id="notebook-title-heading">解き直しページを作る</h2>
+                <span class="new-badge">v0.5.1</span>
+              </div>
+              <p>各問題につき、記録欄付きの左ページと、7mm罫線付きの右ページを自動生成します。</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="notebook-locked" class="info-locked">
+          <strong>先に問題画像と問題情報を準備してください</strong>
+          <span>判定済みCSVを読み込むと、タイトル・目標時間・難易度・ヒントも反映できます。</span>
+        </div>
+
+        <div id="notebook-content" hidden>
+          <div class="notebook-summary" aria-live="polite">
+            <div>
+              <strong id="notebook-range">—</strong>
+              <span id="notebook-layout-note">問題情報を読み込むとページ数が表示されます。</span>
+            </div>
+            <div class="notebook-specs">
+              <span>記録欄 8回分</span>
+              <span>A罫 7mm</span>
+              <span>見開き綴じ代 18mm</span>
+            </div>
+          </div>
+
+          <div class="notebook-actions">
+            <button id="notebook-preview-button" class="button button-secondary" type="button">解き直しページを開いて確認</button>
+            <button id="notebook-download-button" class="button button-primary" type="button">解き直しページHTMLを保存</button>
+          </div>
+
+          <div id="notebook-progress-wrap" class="progress-wrap" hidden>
+            <div class="progress-track" aria-hidden="true">
+              <div id="notebook-progress-bar" class="progress-bar"></div>
+            </div>
+            <p id="notebook-progress-text" aria-live="polite">準備しています…</p>
+          </div>
+          <p id="notebook-message" class="csv-message" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <strong>DEKIRUノート</strong>
+      <span>画像と問題情報は保存・送信されず、ブラウザを閉じると選択内容は消えます。</span>
+    </footer>
+
+    <script src="core.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
