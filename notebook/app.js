@@ -14,6 +14,9 @@
   };
 
   const elements = {
+    workflowAnnouncement: document.querySelector("#workflow-announcement"),
+    workflowLinks: Array.from(document.querySelectorAll("[data-step-link]")),
+    workflowPages: Array.from(document.querySelectorAll("[data-workflow-page]")),
     folderInput: document.querySelector("#folder-input"),
     filesInput: document.querySelector("#files-input"),
     dropZone: document.querySelector("#drop-zone"),
@@ -68,6 +71,47 @@
     notebookProgressText: document.querySelector("#notebook-progress-text"),
     notebookMessage: document.querySelector("#notebook-message"),
   };
+
+  function workflowStepFromHash() {
+    const match = window.location.hash.match(/^#step-([1-6])$/);
+    return match ? Number(match[1]) : 1;
+  }
+
+  function showWorkflowStep({ announce = false } = {}) {
+    const step = workflowStepFromHash();
+    const currentPage = elements.workflowPages.find((page) => Number(page.dataset.workflowPage) === step);
+    if (!currentPage) return;
+
+    for (const page of elements.workflowPages) {
+      const isCurrent = page === currentPage;
+      page.hidden = !isCurrent;
+      page.classList.toggle("is-active", isCurrent);
+    }
+
+    for (const link of elements.workflowLinks) {
+      if (Number(link.dataset.stepLink) === step) {
+        link.setAttribute("aria-current", "step");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    }
+
+    const label = currentPage.dataset.pageLabel || `工程${step}`;
+    document.title = `${label}｜DEKIRUノート v0.5.1`;
+
+    if (announce) {
+      elements.workflowAnnouncement.textContent = `工程${step}「${label}」を開きました。`;
+      const heading = currentPage.querySelector("h1, h2");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        window.requestAnimationFrame(() => {
+          heading.focus({ preventScroll: true });
+          const top = Math.max(0, document.querySelector(".app-shell").offsetTop - 16);
+          window.scrollTo({ top, behavior: "smooth" });
+        });
+      }
+    }
+  }
 
   function cleanObjectUrls() {
     for (const url of state.objectUrls) URL.revokeObjectURL(url);
@@ -1258,6 +1302,8 @@
     }
   });
   window.addEventListener("beforeunload", cleanObjectUrls);
+  window.addEventListener("hashchange", () => showWorkflowStep({ announce: true }));
 
+  showWorkflowStep();
   render();
 })();

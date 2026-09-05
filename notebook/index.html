@@ -13,7 +13,7 @@
   <body>
     <header class="site-header">
       <div class="brand-wrap">
-        <a class="brand" href="#top" aria-label="DEKIRUノート ホーム">
+        <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
           <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
         </a>
         <span class="version">v0.5.1</span>
@@ -22,6 +22,61 @@
     </header>
 
     <main id="top" class="app-shell">
+      <aside class="workflow-sidebar" aria-label="作業フロー">
+        <div class="workflow-menu-heading">
+          <p class="eyebrow">WORK FLOW</p>
+          <h2>作業フロー</h2>
+          <p>上から順番に進めます。途中の工程へ移動しても、選択内容は保持されます。</p>
+        </div>
+        <nav class="workflow-menu" aria-label="DEKIRUノートの工程">
+          <ol>
+            <li>
+              <a class="workflow-link" href="#step-1" data-step-link="1" aria-current="step">
+                <span class="workflow-index">1</span>
+                <span><strong>画像を選ぶ</strong><small>素材を読み込む</small></span>
+              </a>
+            </li>
+            <li>
+              <a class="workflow-link" href="#step-2" data-step-link="2">
+                <span class="workflow-index">2</span>
+                <span><strong>番号を決める</strong><small>連番と並び順</small></span>
+              </a>
+            </li>
+            <li>
+              <a class="workflow-link" href="#step-3" data-step-link="3">
+                <span class="workflow-index">3</span>
+                <span><strong>PNGを保存</strong><small>確認してZIP化</small></span>
+              </a>
+            </li>
+            <li>
+              <a class="workflow-link" href="#step-4" data-step-link="4">
+                <span class="workflow-index">4</span>
+                <span><strong>問題情報</strong><small>CSVを編集</small></span>
+              </a>
+            </li>
+            <li>
+              <a class="workflow-link" href="#step-5" data-step-link="5">
+                <span class="workflow-index">5</span>
+                <span><strong>表紙を作る</strong><small>進捗を一覧化</small></span>
+              </a>
+            </li>
+            <li>
+              <a class="workflow-link" href="#step-6" data-step-link="6">
+                <span class="workflow-index">6</span>
+                <span><strong>ページを作る</strong><small>解き直しノート</small></span>
+              </a>
+            </li>
+          </ol>
+        </nav>
+        <div class="workflow-sidebar-note" role="note">
+          <span aria-hidden="true">✓</span>
+          <p><strong>端末内だけで処理</strong>画像と問題情報は外部へ送信されません。</p>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <p id="workflow-announcement" class="visually-hidden" aria-live="polite"></p>
+        <section id="step-1" class="workflow-page is-active" data-workflow-page="1" data-page-label="画像を選ぶ" aria-labelledby="page-title">
       <section class="hero" aria-labelledby="page-title">
         <div>
           <p class="eyebrow">画像準備ツール</p>
@@ -77,6 +132,13 @@
         <div id="selection-message" class="selection-message" aria-live="polite"></div>
       </section>
 
+          <nav class="page-actions is-forward-only" aria-label="工程間の移動">
+            <a class="button button-primary" href="#step-2">次へ：番号を決める <span aria-hidden="true">→</span></a>
+          </nav>
+        </section>
+
+        <section id="step-2" class="workflow-page" data-workflow-page="2" data-page-label="番号を決める" aria-labelledby="settings-title" hidden>
+
       <section class="workflow-card" aria-labelledby="settings-title">
         <div class="step-heading">
           <span class="step-number">2</span>
@@ -104,6 +166,14 @@
         </div>
         <p id="number-error" class="field-error" role="alert"></p>
       </section>
+
+          <nav class="page-actions" aria-label="工程間の移動">
+            <a class="button button-secondary" href="#step-1"><span aria-hidden="true">←</span> 前へ</a>
+            <a class="button button-primary" href="#step-3">次へ：PNGを保存 <span aria-hidden="true">→</span></a>
+          </nav>
+        </section>
+
+        <section id="step-3" class="workflow-page" data-workflow-page="3" data-page-label="PNGを保存" aria-labelledby="preview-title" hidden>
 
       <section class="workflow-card preview-card" aria-labelledby="preview-title">
         <div class="preview-header">
@@ -143,6 +213,14 @@
         </div>
         <p id="result-message" class="result-message" role="status" aria-live="polite"></p>
       </section>
+
+          <nav class="page-actions" aria-label="工程間の移動">
+            <a class="button button-secondary" href="#step-2"><span aria-hidden="true">←</span> 前へ</a>
+            <a class="button button-primary" href="#step-4">次へ：問題情報 <span aria-hidden="true">→</span></a>
+          </nav>
+        </section>
+
+        <section id="step-4" class="workflow-page" data-workflow-page="4" data-page-label="問題情報" aria-labelledby="info-title" hidden>
 
       <section class="workflow-card info-builder" aria-labelledby="info-title">
         <div class="preview-header">
@@ -254,6 +332,14 @@
         </div>
       </section>
 
+          <nav class="page-actions" aria-label="工程間の移動">
+            <a class="button button-secondary" href="#step-3"><span aria-hidden="true">←</span> 前へ</a>
+            <a class="button button-primary" href="#step-5">次へ：表紙を作る <span aria-hidden="true">→</span></a>
+          </nav>
+        </section>
+
+        <section id="step-5" class="workflow-page" data-workflow-page="5" data-page-label="表紙を作る" aria-labelledby="cover-title-heading" hidden>
+
       <section class="workflow-card cover-builder" aria-labelledby="cover-title-heading">
         <div class="preview-header">
           <div class="step-heading">
@@ -322,6 +408,14 @@
         </div>
       </section>
 
+          <nav class="page-actions" aria-label="工程間の移動">
+            <a class="button button-secondary" href="#step-4"><span aria-hidden="true">←</span> 前へ</a>
+            <a class="button button-primary" href="#step-6">次へ：ページを作る <span aria-hidden="true">→</span></a>
+          </nav>
+        </section>
+
+        <section id="step-6" class="workflow-page" data-workflow-page="6" data-page-label="解き直しページを作る" aria-labelledby="notebook-title-heading" hidden>
+
       <section class="workflow-card notebook-builder" aria-labelledby="notebook-title-heading">
         <div class="preview-header">
           <div class="step-heading">
@@ -368,6 +462,12 @@
           <p id="notebook-message" class="csv-message" role="status" aria-live="polite"></p>
         </div>
       </section>
+          <nav class="page-actions" aria-label="工程間の移動">
+            <a class="button button-secondary" href="#step-5"><span aria-hidden="true">←</span> 前へ</a>
+            <a class="button button-primary" href="#step-1">最初の工程へ</a>
+          </nav>
+        </section>
+      </div>
     </main>
 
     <footer class="site-footer">
