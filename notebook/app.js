@@ -38,8 +38,6 @@
     progressBar: document.querySelector("#progress-bar"),
     progressText: document.querySelector("#progress-text"),
     resultMessage: document.querySelector("#result-message"),
-    infoLocked: document.querySelector("#info-locked"),
-    infoContent: document.querySelector("#info-content"),
     bookName: document.querySelector("#book-name"),
     gradeName: document.querySelector("#grade-name"),
     chapterName: document.querySelector("#chapter-name"),
@@ -49,6 +47,8 @@
     problemRange: document.querySelector("#problem-range"),
     problemTableBody: document.querySelector("#problem-table-body"),
     csvInput: document.querySelector("#csv-input"),
+    csvImportLabel: document.querySelector("#csv-import-label"),
+    csvRequirement: document.querySelector("#csv-requirement"),
     csvImportMessage: document.querySelector("#csv-import-message"),
     csvButton: document.querySelector("#csv-button"),
     csvMessage: document.querySelector("#csv-message"),
@@ -119,7 +119,7 @@
     }
 
     const label = currentPage.dataset.pageLabel || `工程${step}`;
-    document.title = `${label}｜DEKIRUノート v0.6.0`;
+    document.title = `${label}｜DEKIRUノート v0.6.1`;
 
     if (announce) {
       elements.workflowAnnouncement.textContent = `工程${step}「${label}」を開きました。`;
@@ -259,11 +259,13 @@
     return state.problemMeta.get(item.selectedIndex);
   }
 
+  const categoryChoices = [
+    "標準問題", "最高水準問題", "類題", "例題", "トレーニング",
+    "基本問題", "反復基本", "練習問題", "反復練習", "応用問題",
+  ];
+
   function categoryOptions(selected) {
-    const choices = [
-      "", "標準問題", "最高水準問題", "類題", "例題", "トレーニング",
-      "基本問題", "反復基本", "練習問題", "反復練習", "応用問題",
-    ];
+    const choices = ["", ...categoryChoices];
     if (selected && !choices.includes(selected)) choices.push(selected);
     return choices.map((choice) => {
       const label = choice || "未設定";
@@ -404,11 +406,32 @@
       const custom = Number(problem.colorNumber);
       return Number.isInteger(custom) && custom >= 1 && custom <= 5 ? custom : 0;
     }
+    if (mode === "category") return categoryColorNumber(problem.category);
     const grade = String(problem.grade || "").trim();
     if (["１年生", "1年生"].includes(grade)) return 1;
     if (["２年生", "2年生"].includes(grade)) return 2;
     if (["３年生", "3年生"].includes(grade)) return 3;
     return 0;
+  }
+
+  function categoryColorNumber(category) {
+    const value = String(category || "").trim();
+    if (!value) return 0;
+    const index = categoriesForColoring().indexOf(value);
+    return index >= 0 ? (index % 5) + 1 : 0;
+  }
+
+  function categoriesForColoring() {
+    const used = [];
+    for (const item of sortedItems()) {
+      const category = String(metaFor(item).category || "").trim();
+      if (category && !used.includes(category)) used.push(category);
+    }
+    return used.length > 0 ? used : categoryChoices.slice(0, 5);
+  }
+
+  function categoryColorDefinitions() {
+    return categoriesForColoring().map((label, index) => ({ index: (index % 5) + 1, label }));
   }
 
   function coverToneStyle(problem) {
@@ -424,6 +447,7 @@
     if (mode === "difficulty") {
       return Array.from({ length: 5 }, (_, index) => ({ index: index + 1, label: `難易度 ${index + 1}` }));
     }
+    if (mode === "category") return categoryColorDefinitions();
     return Array.from({ length: 5 }, (_, index) => ({ index: index + 1, label: `色番号 ${index + 1}` }));
   }
 
@@ -440,7 +464,9 @@
       ? ["1年生", "2年生", "3年生"]
       : mode === "difficulty"
         ? ["難易度1", "難易度2", "難易度3", "難易度4", "難易度5"]
-        : ["色番号1", "色番号2", "色番号3", "色番号4", "色番号5"];
+        : mode === "category"
+          ? ["分類の色1", "分類の色2", "分類の色3", "分類の色4", "分類の色5"]
+          : ["色番号1", "色番号2", "色番号3", "色番号4", "色番号5"];
 
     for (const label of elements.coverColorPalette.querySelectorAll("[data-palette-index]")) {
       const index = Number(label.dataset.paletteIndex);
@@ -454,7 +480,9 @@
       ? "CSVの「学年」を見て、1～3年生をそれぞれの色にします。"
       : mode === "difficulty"
         ? "CSVの「難易度」に1～5を入力すると、同じ番号の色になります。"
-        : "CSVの「色番号」に1～5を入力すると、同じ番号の色になります。";
+        : mode === "category"
+          ? "CSVの「分類」が同じ問題を同じ色にします。分類の登場順に色を割り当て、6種類目から5色を繰り返します。"
+          : "CSVの「色番号」に1～5を入力すると、同じ番号の色になります。";
     elements.coverColorPreview.innerHTML = colorLegendMarkup();
     elements.problemColorGuide.innerHTML = `<strong>表紙の色</strong>${colorLegendMarkup()}<small>${escapeHtml(elements.coverColorHelp.textContent)}</small>`;
     elements.coverColorLegend.innerHTML = colorLegendMarkup();
@@ -577,7 +605,7 @@
         <section class="unit" style="--unit-rows:${group.rows}; flex:${group.rows} 1 0">
           <div class="unit-heading">
             <strong>${escapeHtml(group.unit)}</strong>
-            <span class="unit-color-mode">${elements.coverColorMode.value === "grade" ? "学年別" : elements.coverColorMode.value === "difficulty" ? "難易度別" : "指定色"}</span>
+            <span class="unit-color-mode">${{ grade: "学年別", difficulty: "難易度別", category: "分類別", custom: "指定色" }[elements.coverColorMode.value]}</span>
           </div>
           <div class="progress-grid" style="grid-template-columns:repeat(${data.columns}, minmax(0, 1fr)); grid-template-rows:repeat(${group.rows}, minmax(0, 1fr))">
             ${cells}
@@ -996,8 +1024,13 @@
     const hasFiles = items.length > 0;
     ensureInitialUnit(number, hasFiles);
 
-    elements.infoLocked.hidden = hasFiles;
-    elements.infoContent.hidden = !hasFiles;
+    elements.csvButton.disabled = !hasFiles;
+    elements.csvInput.disabled = !hasFiles;
+    elements.csvImportLabel.classList.toggle("is-disabled", !hasFiles);
+    elements.csvImportLabel.setAttribute("aria-disabled", String(!hasFiles));
+    elements.csvRequirement.textContent = hasFiles
+      ? `${items.length}枚分の入力用CSVを保存・読み込みできます。`
+      : "入力用CSVは、①で追加した画像の枚数に合わせて作られます。掲載項目と色は、画像を追加する前でも確認できます。";
     if (!hasFiles) {
       elements.unitList.innerHTML = "";
       elements.problemTableBody.innerHTML = "";
@@ -1044,11 +1077,12 @@
       const unitName = result.valid ? unitForNumber(problemNumber, result.ranges) : "";
       const meta = metaFor(item);
       const grade = meta.grade || elements.gradeName.value.trim();
-      const colorProblem = { grade, difficulty: meta.difficulty, colorNumber: meta.colorNumber };
+      const colorProblem = { grade, category: meta.category, difficulty: meta.difficulty, colorNumber: meta.colorNumber };
       const tone = toneForColorIndex(colorNumberForProblem(colorProblem));
       const coloredSelectStyle = `style="background:${tone.background};border-color:${tone.border};color:${tone.ink}"`;
       const gradeStyle = elements.coverColorMode.value === "grade" ? coloredSelectStyle : "";
       const difficultyStyle = elements.coverColorMode.value === "difficulty" ? coloredSelectStyle : "";
+      const categoryStyle = elements.coverColorMode.value === "category" ? coloredSelectStyle : "";
       const colorNumberCell = elements.coverColorMode.value === "custom"
         ? `<td><select data-meta-field="colorNumber" aria-label="問題 ${escapeHtml(numberLabel)} の色番号" ${coloredSelectStyle}>${colorNumberOptions(meta.colorNumber)}</select></td>`
         : "";
@@ -1058,7 +1092,7 @@
           <td>${escapeHtml(imageName)}</td>
           <td>${escapeHtml(unitName || "—")}</td>
           <td class="grade-cell"><select data-meta-field="grade" aria-label="問題 ${escapeHtml(numberLabel)} の学年" ${gradeStyle}>${gradeOptions(grade)}</select></td>
-          <td><select data-meta-field="category" aria-label="問題 ${escapeHtml(numberLabel)} の分類">${categoryOptions(meta.category)}</select></td>
+          <td><select data-meta-field="category" aria-label="問題 ${escapeHtml(numberLabel)} の分類" ${categoryStyle}>${categoryOptions(meta.category)}</select></td>
           <td><input class="title-input" data-meta-field="title" type="text" value="${escapeHtml(meta.title)}" aria-label="問題 ${escapeHtml(numberLabel)} のタイトル" /></td>
           <td><input class="time-input" data-meta-field="target" type="text" value="${escapeHtml(meta.target)}" placeholder="3:00" aria-label="問題 ${escapeHtml(numberLabel)} の目標時間" /></td>
           <td><input class="time-input" data-meta-field="allowed" type="text" value="${escapeHtml(meta.allowed)}" placeholder="5:00" aria-label="問題 ${escapeHtml(numberLabel)} の許容時間" /></td>
@@ -1265,6 +1299,7 @@
     );
     if (elements.coverColorMode.value === "grade") requestedHeaders.add("学年");
     if (elements.coverColorMode.value === "difficulty") requestedHeaders.add("難易度");
+    if (elements.coverColorMode.value === "category") requestedHeaders.add("分類");
     if (elements.coverColorMode.value === "custom") requestedHeaders.add("色番号");
 
     const optionalHeaders = ["単元", "学年", "分類", "タイトル", "目標時間", "許容時間", "難易度", "色番号", "ヒント"];
@@ -1279,7 +1314,7 @@
       ...settingHeaders,
     ];
     const palette = coverPalette();
-    const modeLabel = { grade: "学年", difficulty: "難易度", custom: "色番号" }[elements.coverColorMode.value];
+    const modeLabel = { grade: "学年", difficulty: "難易度", category: "分類", custom: "色番号" }[elements.coverColorMode.value];
     const fieldLabel = notebookFieldDefinitions
       .filter((field) => selected.has(field.id))
       .map((field) => field.label)
@@ -1334,7 +1369,7 @@
     const items = sortedItems();
     if (items.length === 0) {
       elements.csvImportMessage.classList.add("error");
-      elements.csvImportMessage.textContent = "先に問題画像を選んでください。";
+      elements.csvImportMessage.textContent = "入力内容を画像と照合するため、①で画像を追加してからCSVを選んでください。";
       return;
     }
 
@@ -1360,7 +1395,7 @@
           input.checked = Boolean(definition && labels.has(definition.label));
         }
       }
-      const importedMode = { "学年": "grade", "難易度": "difficulty", "色番号": "custom" }[firstRecord["表紙色分け"]];
+      const importedMode = { "学年": "grade", "難易度": "difficulty", "分類": "category", "色番号": "custom" }[firstRecord["表紙色分け"]];
       if (importedMode) elements.coverColorMode.value = importedMode;
       elements.coverColorInputs.forEach((input, index) => {
         const importedColor = firstRecord[`色${index + 1}`];
@@ -1588,7 +1623,7 @@
     const item = state.items.find((candidate) => candidate.selectedIndex === Number(row.dataset.itemId));
     if (item) {
       metaFor(item)[control.dataset.metaField] = control.value;
-      if (["grade", "difficulty", "colorNumber"].includes(control.dataset.metaField)) renderProblemInfo();
+      if (["grade", "category", "difficulty", "colorNumber"].includes(control.dataset.metaField)) renderProblemInfo();
     }
   });
 

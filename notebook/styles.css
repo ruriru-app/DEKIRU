@@ -1362,6 +1362,13 @@ select:focus-visible {
   font-weight: 750;
 }
 
+.csv-requirement {
+  margin: 10px 2px 0;
+  color: #687771;
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+
 .field input {
   padding: 0 14px;
   font-size: 1.15rem;
@@ -1641,10 +1648,15 @@ select:focus-visible {
   background: #ffd09f;
 }
 
-.button:disabled {
+.button:disabled,
+.button.is-disabled {
   cursor: not-allowed;
   opacity: 0.48;
   box-shadow: none;
+}
+
+.button.is-disabled {
+  pointer-events: none;
 }
 
 .progress-wrap,

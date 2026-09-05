@@ -7,8 +7,8 @@
       name="description"
       content="問題画像のPNG変換、掲載情報を選べる入力用CSV、配色を選べる表紙と見開きページを作成できるDEKIRUノートです。"
     />
-    <title>DEKIRUノート v0.6.0｜見開き印刷レイアウト</title>
-    <link rel="stylesheet" href="styles.css" />
+    <title>DEKIRUノート v0.6.1｜見開き印刷レイアウト</title>
+    <link rel="stylesheet" href="styles.css?v=0.6.1" />
   </head>
   <body>
     <header class="site-header">
@@ -17,7 +17,7 @@
           <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
             <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
           </a>
-          <span class="version">v0.6.0</span>
+          <span class="version">v0.6.1</span>
         </div>
         <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
       </div>
@@ -213,19 +213,14 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="info-title">問題情報を作る・読み込む</h2>
-                <span class="new-badge">v0.6.0</span>
+                <span class="new-badge">v0.6.1</span>
               </div>
               <p>ノートに載せたい情報を選び、ExcelやGoogleスプレッドシートで入力できるひな形を作ります。</p>
             </div>
           </div>
         </div>
 
-        <div id="info-locked" class="info-locked">
-          <strong>先に問題画像を選んでください</strong>
-          <span>画像数と開始番号から、問題番号の範囲を自動で決めます。</span>
-        </div>
-
-        <div id="info-content" hidden>
+        <div id="info-content">
           <section class="notebook-option-section" aria-labelledby="notebook-option-title">
             <div class="subsection-heading">
               <div>
@@ -266,6 +261,7 @@
                 <select id="cover-color-mode">
                   <option value="grade">学年で色分け</option>
                   <option value="difficulty">難易度で色分け</option>
+                  <option value="category">分類で色分け</option>
                   <option value="custom">色番号で指定</option>
                 </select>
               </label>
@@ -297,10 +293,11 @@
                 <strong>記入したCSVを読み込む</strong>
                 <span>問題番号を照合し、入力した情報と色番号をこのページへ反映します。</span>
               </div>
-              <label class="button button-primary" for="csv-input">記入済みCSVを選ぶ</label>
+              <label id="csv-import-label" class="button button-primary" for="csv-input">記入済みCSVを選ぶ</label>
               <input id="csv-input" class="visually-hidden" type="file" accept=".csv,text/csv" />
             </div>
           </div>
+          <p id="csv-requirement" class="csv-requirement">入力用CSVは、①で追加した画像の枚数に合わせて作られます。</p>
           <p id="csv-message" class="csv-message" role="status" aria-live="polite"></p>
           <p id="csv-import-message" class="csv-message" role="status" aria-live="polite"></p>
 
@@ -393,7 +390,7 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="cover-title-heading">進捗がひと目で分かる表紙を作る</h2>
-                <span class="new-badge">v0.6.0</span>
+                <span class="new-badge">v0.6.1</span>
               </div>
               <p>問題番号と単元を1ページにまとめ、④で決めた基準と色をグリッドへ反映します。</p>
             </div>
@@ -530,7 +527,7 @@
       <span>画像と問題情報は保存・送信されず、ブラウザを閉じると選択内容は消えます。</span>
     </footer>
 
-    <script src="core.js"></script>
-    <script src="app.js"></script>
+    <script src="core.js?v=0.6.1"></script>
+    <script src="app.js?v=0.6.1"></script>
   </body>
 </html>
