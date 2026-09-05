@@ -12,16 +12,19 @@
   </head>
   <body>
     <header class="site-header">
-      <div class="brand-wrap">
-        <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
-          <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
-        </a>
-        <span class="version">v0.5.1</span>
+      <div class="site-header-inner">
+        <div class="brand-wrap">
+          <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
+            <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
+          </a>
+          <span class="version">v0.5.1</span>
+        </div>
+        <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
       </div>
-      <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
     </header>
 
     <main id="top" class="app-shell">
+      <h1 class="visually-hidden">DEKIRUノート</h1>
       <aside class="workflow-sidebar" aria-label="作業フロー">
         <div class="workflow-menu-heading">
           <p class="eyebrow">WORK FLOW</p>
@@ -76,17 +79,7 @@
 
       <div class="workspace">
         <p id="workflow-announcement" class="visually-hidden" aria-live="polite"></p>
-        <section id="step-1" class="workflow-page is-active" data-workflow-page="1" data-page-label="画像を選ぶ" aria-labelledby="page-title">
-      <section class="hero" aria-labelledby="page-title">
-        <div>
-          <p class="eyebrow">画像準備ツール</p>
-          <h1 id="page-title">問題画像を、まとめてPNGに。</h1>
-          <p class="hero-copy">
-            BMP・JPG・WEBPをPNGへ変換し、指定した番号から順番に名前を付けて、ひとつのZIPにまとめます。
-          </p>
-        </div>
-      </section>
-
+        <section id="step-1" class="workflow-page is-active" data-workflow-page="1" data-page-label="画像を選ぶ" aria-labelledby="select-title">
       <section class="workflow-card" aria-labelledby="select-title">
         <div class="step-heading">
           <span class="step-number">1</span>

@@ -14,6 +14,7 @@
   };
 
   const elements = {
+    siteHeader: document.querySelector(".site-header"),
     workflowAnnouncement: document.querySelector("#workflow-announcement"),
     workflowLinks: Array.from(document.querySelectorAll("[data-step-link]")),
     workflowPages: Array.from(document.querySelectorAll("[data-workflow-page]")),
@@ -71,6 +72,12 @@
     notebookProgressText: document.querySelector("#notebook-progress-text"),
     notebookMessage: document.querySelector("#notebook-message"),
   };
+  let headerResizeObserver = null;
+
+  function updateStickyLayout() {
+    const height = Math.ceil(elements.siteHeader.getBoundingClientRect().height);
+    document.documentElement.style.setProperty("--site-header-height", `${height}px`);
+  }
 
   function workflowStepFromHash() {
     const match = window.location.hash.match(/^#step-([1-6])$/);
@@ -106,7 +113,8 @@
         heading.setAttribute("tabindex", "-1");
         window.requestAnimationFrame(() => {
           heading.focus({ preventScroll: true });
-          const top = Math.max(0, document.querySelector(".app-shell").offsetTop - 16);
+          const headerHeight = elements.siteHeader.getBoundingClientRect().height;
+          const top = Math.max(0, document.querySelector(".app-shell").offsetTop - headerHeight - 12);
           window.scrollTo({ top, behavior: "smooth" });
         });
       }
@@ -1303,7 +1311,14 @@
   });
   window.addEventListener("beforeunload", cleanObjectUrls);
   window.addEventListener("hashchange", () => showWorkflowStep({ announce: true }));
+  window.addEventListener("resize", updateStickyLayout);
 
+  if ("ResizeObserver" in window) {
+    headerResizeObserver = new ResizeObserver(updateStickyLayout);
+    headerResizeObserver.observe(elements.siteHeader);
+  }
+
+  updateStickyLayout();
   showWorkflowStep();
   render();
 })();
