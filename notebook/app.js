@@ -26,9 +26,12 @@
     sortOrder: document.querySelector("#sort-order"),
     numberError: document.querySelector("#number-error"),
     clearButton: document.querySelector("#clear-button"),
-    emptyState: document.querySelector("#empty-state"),
     fileSummary: document.querySelector("#file-summary"),
     previewList: document.querySelector("#preview-list"),
+    imagePreviewDialog: document.querySelector("#image-preview-dialog"),
+    imagePreviewTitle: document.querySelector("#image-preview-title"),
+    imagePreviewImage: document.querySelector("#image-preview-image"),
+    imagePreviewClose: document.querySelector("#image-preview-close"),
     exportButton: document.querySelector("#export-button"),
     exportDescription: document.querySelector("#export-description"),
     progressWrap: document.querySelector("#progress-wrap"),
@@ -122,8 +125,37 @@
   }
 
   function cleanObjectUrls() {
+    closeImagePreview();
     for (const url of state.objectUrls) URL.revokeObjectURL(url);
     state.objectUrls = [];
+  }
+
+  function openImagePreview(button) {
+    const source = button.dataset.previewSrc;
+    if (!source) return;
+
+    const name = button.dataset.previewName || "画像プレビュー";
+    elements.imagePreviewTitle.textContent = name;
+    elements.imagePreviewImage.src = source;
+    elements.imagePreviewImage.alt = `${name}の拡大表示`;
+
+    if (typeof elements.imagePreviewDialog.showModal === "function") {
+      if (!elements.imagePreviewDialog.open) elements.imagePreviewDialog.showModal();
+    } else {
+      elements.imagePreviewDialog.setAttribute("open", "");
+    }
+  }
+
+  function closeImagePreview() {
+    if (elements.imagePreviewDialog.open) {
+      if (typeof elements.imagePreviewDialog.close === "function") {
+        elements.imagePreviewDialog.close();
+      } else {
+        elements.imagePreviewDialog.removeAttribute("open");
+      }
+    }
+    elements.imagePreviewImage.removeAttribute("src");
+    elements.imagePreviewImage.alt = "";
   }
 
   function startNumberInfo() {
@@ -844,7 +876,6 @@
     const items = sortedItems();
     const hasFiles = items.length > 0;
 
-    elements.emptyState.hidden = hasFiles;
     elements.fileSummary.hidden = !hasFiles;
     elements.clearButton.disabled = !hasFiles || state.busy;
     elements.exportButton.disabled = !hasFiles || !number.valid || state.busy;
@@ -876,9 +907,9 @@
       const output = number.valid ? Core.outputName(number.raw, index) : "番号を確認してください";
       return `
         <article class="preview-row" role="listitem">
-          <div class="thumb-wrap">
+          <button class="thumb-wrap preview-image-button" type="button" data-preview-src="${url}" data-preview-name="${escapeHtml(item.file.name)}" aria-label="${escapeHtml(item.file.name)}を拡大表示">
             <img src="${url}" alt="" onerror="this.remove(); this.parentElement.textContent='${escapeHtml(ext || "画像")}'" />
-          </div>
+          </button>
           <div class="source-info">
             <span class="source-name" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</span>
             <span class="source-meta">${formatBytes(item.file.size)}・${formatDate(item.file.lastModified)}</span>
@@ -906,7 +937,7 @@
     if (rejected > 0) {
       elements.selectionMessage.textContent = `対応していないファイル ${rejected}件は読み込みませんでした。`;
     } else if (accepted.length > 0) {
-      elements.selectionMessage.textContent = `${accepted.length}枚を追加しました。`;
+      elements.selectionMessage.textContent = `${accepted.length}枚を追加しました。必要枚数追加できたら、次へ進みましょう。`;
     } else {
       elements.selectionMessage.textContent = "対応する画像が見つかりませんでした。";
     }
@@ -1180,6 +1211,18 @@
 
   elements.folderInput.addEventListener("change", (event) => addFiles(event.target.files));
   elements.filesInput.addEventListener("change", (event) => addFiles(event.target.files));
+  elements.previewList.addEventListener("click", (event) => {
+    const button = event.target.closest(".preview-image-button");
+    if (button) openImagePreview(button);
+  });
+  elements.imagePreviewClose.addEventListener("click", closeImagePreview);
+  elements.imagePreviewDialog.addEventListener("click", (event) => {
+    if (event.target === elements.imagePreviewDialog) closeImagePreview();
+  });
+  elements.imagePreviewDialog.addEventListener("close", () => {
+    elements.imagePreviewImage.removeAttribute("src");
+    elements.imagePreviewImage.alt = "";
+  });
   elements.startNumber.addEventListener("input", render);
   elements.sortOrder.addEventListener("change", render);
   elements.clearButton.addEventListener("click", () => {

@@ -132,7 +132,7 @@
           <span class="step-number">2</span>
           <div>
             <h2 id="settings-title">番号と並び順を決める</h2>
-            <p>入力した番号の桁数を保ったまま、順番にファイル名を付けます。</p>
+            <p>先ほど追加した画像に順番にファイル名として番号を付けます。付けた番号は、その画像の問題の番号として、表紙の進捗や解き直しページで使われます。開始番号を入力したら、次に進みましょう。</p>
           </div>
         </div>
 
@@ -169,15 +169,11 @@
             <span class="step-number">3</span>
             <div>
               <h2 id="preview-title">変換後の名前を確認する</h2>
-              <p>PNGは画質を変えず、そのままZIPへ入れます。</p>
+              <p>元の画像に正しく番号が振られていることを確認してください。確認が終わったら、一番下にある「PNGに変換してZIP保存」を押し、出来上がったZIPファイルを端末に保存してください。</p>
+              <p class="preview-help">一覧の画像を選ぶと、拡大表示できます。</p>
             </div>
           </div>
           <button id="clear-button" class="text-button" type="button" disabled>すべて取り消す</button>
-        </div>
-
-        <div id="empty-state" class="empty-state">
-          <span aria-hidden="true">001.png</span>
-          <p>画像を選ぶと、ここに変換後のファイル名が表示されます。</p>
         </div>
 
         <div id="file-summary" class="file-summary" hidden></div>
@@ -457,6 +453,18 @@
         </section>
       </div>
     </main>
+
+    <dialog id="image-preview-dialog" class="image-preview-dialog" aria-labelledby="image-preview-title">
+      <div class="image-preview-panel">
+        <div class="image-preview-header">
+          <strong id="image-preview-title">画像プレビュー</strong>
+          <button id="image-preview-close" class="image-preview-close" type="button">閉じる</button>
+        </div>
+        <div class="image-preview-canvas">
+          <img id="image-preview-image" alt="" />
+        </div>
+      </div>
+    </dialog>
 
     <footer class="site-footer">
       <strong>DEKIRUノート</strong>
