@@ -7,8 +7,8 @@
       name="description"
       content="問題画像のPNG変換、掲載情報を選べる入力用CSV、配色を選べる表紙と見開きページを作成できるDEKIRUノートです。"
     />
-    <title>DEKIRUノート v0.6.1｜見開き印刷レイアウト</title>
-    <link rel="stylesheet" href="styles.css?v=0.6.1" />
+    <title>DEKIRUノート v0.6.2｜見開き印刷レイアウト</title>
+    <link rel="stylesheet" href="styles.css?v=0.6.2" />
   </head>
   <body>
     <header class="site-header">
@@ -17,7 +17,7 @@
           <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
             <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
           </a>
-          <span class="version">v0.6.1</span>
+          <span class="version">v0.6.2</span>
         </div>
         <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
       </div>
@@ -213,7 +213,7 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="info-title">問題情報を作る・読み込む</h2>
-                <span class="new-badge">v0.6.1</span>
+                <span class="new-badge">v0.6.2</span>
               </div>
               <p>ノートに載せたい情報を選び、ExcelやGoogleスプレッドシートで入力できるひな形を作ります。</p>
             </div>
@@ -244,37 +244,10 @@
               </fieldset>
 
               <div class="notebook-info-preview-card">
-                <span class="preview-kicker">掲載イメージ</span>
+                <span class="preview-kicker">解き直しページの掲載イメージ</span>
                 <div id="notebook-info-preview" class="notebook-info-preview" aria-live="polite"></div>
               </div>
             </div>
-          </section>
-
-          <section class="cover-color-editor" aria-labelledby="cover-color-title">
-            <div class="subsection-heading">
-              <div>
-                <h3 id="cover-color-title">表紙のグリッドの色</h3>
-                <p>色分けの基準と、印刷に使う色を選べます。</p>
-              </div>
-              <label class="compact-field">
-                <span>色の付け方</span>
-                <select id="cover-color-mode">
-                  <option value="grade">学年で色分け</option>
-                  <option value="difficulty">難易度で色分け</option>
-                  <option value="category">分類で色分け</option>
-                  <option value="custom">色番号で指定</option>
-                </select>
-              </label>
-            </div>
-            <p id="cover-color-help" class="cover-color-help"></p>
-            <div id="cover-color-palette" class="cover-color-palette" aria-label="表紙に使う色">
-              <label data-palette-index="1"><span data-color-label>色1</span><input type="color" data-cover-color value="#e7f4e8" /><output data-color-value>#e7f4e8</output></label>
-              <label data-palette-index="2"><span data-color-label>色2</span><input type="color" data-cover-color value="#fff0d8" /><output data-color-value>#fff0d8</output></label>
-              <label data-palette-index="3"><span data-color-label>色3</span><input type="color" data-cover-color value="#e3effb" /><output data-color-value>#e3effb</output></label>
-              <label data-palette-index="4"><span data-color-label>色4</span><input type="color" data-cover-color value="#f8e3ec" /><output data-color-value>#f8e3ec</output></label>
-              <label data-palette-index="5"><span data-color-label>色5</span><input type="color" data-cover-color value="#ece6f8" /><output data-color-value>#ece6f8</output></label>
-            </div>
-            <div id="cover-color-preview" class="cover-color-preview" aria-label="選んだ色の見本"></div>
           </section>
 
           <div class="sheet-flow">
@@ -291,7 +264,7 @@
               <div>
                 <span class="flow-number">2</span>
                 <strong>記入したCSVを読み込む</strong>
-                <span>問題番号を照合し、入力した情報と色番号をこのページへ反映します。</span>
+                <span>問題番号を照合し、入力した情報をこのページへ反映します。</span>
               </div>
               <label id="csv-import-label" class="button button-primary" for="csv-input">記入済みCSVを選ぶ</label>
               <input id="csv-input" class="visually-hidden" type="file" accept=".csv,text/csv" />
@@ -343,12 +316,9 @@
             <div class="subsection-heading">
               <div>
                 <h3>問題情報一覧</h3>
-                <p>読み込んだ内容を確認・修正できます。色番号は「色番号で指定」を選んだ時に使います。</p>
+                <p>読み込んだ内容を確認・修正できます。色番号は、⑤で「色番号で指定」を選んだ時に使います。</p>
               </div>
               <span id="problem-range" class="range-badge"></span>
-            </div>
-
-            <div id="problem-color-guide" class="grade-legend" aria-label="表紙で使用する色">
             </div>
 
             <div class="table-scroll" tabindex="0" aria-label="問題情報一覧。横方向にスクロールできます。">
@@ -390,19 +360,44 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="cover-title-heading">進捗がひと目で分かる表紙を作る</h2>
-                <span class="new-badge">v0.6.1</span>
+                <span class="new-badge">v0.6.2</span>
               </div>
-              <p>問題番号と単元を1ページにまとめ、④で決めた基準と色をグリッドへ反映します。</p>
+              <p>問題番号と単元を1ページにまとめ、CSVの実際の項目に合わせてグリッドの色を設定します。</p>
             </div>
           </div>
         </div>
 
         <div id="cover-locked" class="info-locked">
-          <strong>先に問題画像と問題情報を準備してください</strong>
-          <span>入力済みCSVを読み込むと、教材名・章・単元・表紙色を自動反映できます。</span>
+          <strong>④で記入済みCSVを読み込んでください</strong>
+          <span>CSVの教材情報と実際の項目を使って、表紙の文字と色を設定します。</span>
         </div>
 
         <div id="cover-content" hidden>
+          <section class="cover-color-editor" aria-labelledby="cover-color-title">
+            <div class="subsection-heading cover-color-heading">
+              <div>
+                <span class="section-kicker">CSVの内容から設定</span>
+                <h3 id="cover-color-title">表紙のグリッドの色</h3>
+                <p>CSVに実際に入力された項目ごとに、表紙で使う色を選べます。</p>
+              </div>
+              <label class="compact-field">
+                <span>色の付け方</span>
+                <select id="cover-color-mode">
+                  <option value="grade">学年ごとに色分け</option>
+                  <option value="difficulty">難易度ごとに色分け</option>
+                  <option value="category">分類ごとに色分け</option>
+                  <option value="custom">色番号で指定</option>
+                </select>
+              </label>
+            </div>
+            <p id="cover-color-help" class="cover-color-help"></p>
+            <div id="cover-color-assignments" class="cover-color-assignments" aria-label="項目ごとの表紙色"></div>
+            <div class="cover-color-result">
+              <strong>表紙での色分け</strong>
+              <div id="cover-color-preview" class="cover-color-preview" aria-label="選んだ色の見本"></div>
+            </div>
+          </section>
+
           <div class="cover-fields">
             <label class="field">
               <span>表紙の上段</span>
@@ -527,7 +522,7 @@
       <span>画像と問題情報は保存・送信されず、ブラウザを閉じると選択内容は消えます。</span>
     </footer>
 
-    <script src="core.js?v=0.6.1"></script>
-    <script src="app.js?v=0.6.1"></script>
+    <script src="core.js?v=0.6.2"></script>
+    <script src="app.js?v=0.6.2"></script>
   </body>
 </html>

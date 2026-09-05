@@ -2,6 +2,7 @@
   "use strict";
 
   const Core = window.DEKIRUCore;
+  const defaultCoverColors = ["#e7f4e8", "#fff0d8", "#e3effb", "#f8e3ec", "#ece6f8"];
   const state = {
     items: [],
     nextSelectedIndex: 0,
@@ -11,6 +12,14 @@
     nextUnitId: 1,
     problemMeta: new Map(),
     notebookImageCache: new Map(),
+    problemCsvLoaded: false,
+    coverColorDefaults: [...defaultCoverColors],
+    coverColorAssignments: {
+      grade: new Map(),
+      difficulty: new Map(),
+      category: new Map(),
+      custom: new Map(),
+    },
   };
 
   const elements = {
@@ -58,10 +67,8 @@
     notebookInfoPreview: document.querySelector("#notebook-info-preview"),
     coverColorMode: document.querySelector("#cover-color-mode"),
     coverColorHelp: document.querySelector("#cover-color-help"),
-    coverColorPalette: document.querySelector("#cover-color-palette"),
-    coverColorInputs: Array.from(document.querySelectorAll("[data-cover-color]")),
+    coverColorAssignments: document.querySelector("#cover-color-assignments"),
     coverColorPreview: document.querySelector("#cover-color-preview"),
-    problemColorGuide: document.querySelector("#problem-color-guide"),
     colorNumberHeading: document.querySelector("#color-number-heading"),
     coverLocked: document.querySelector("#cover-locked"),
     coverContent: document.querySelector("#cover-content"),
@@ -119,7 +126,7 @@
     }
 
     const label = currentPage.dataset.pageLabel || `工程${step}`;
-    document.title = `${label}｜DEKIRUノート v0.6.1`;
+    document.title = `${label}｜DEKIRUノート v0.6.2`;
 
     if (announce) {
       elements.workflowAnnouncement.textContent = `工程${step}「${label}」を開きました。`;
@@ -332,6 +339,10 @@
     const hint = selected.has("hint")
       ? '<div class="info-preview-hint"><strong>ヒント</strong><span>移項した項の符号に注意</span></div>'
       : "";
+    const recordCells = (className, content = "") => Array.from(
+      { length: 8 },
+      () => `<span class="info-preview-record-cell ${className}">${content}</span>`,
+    ).join("");
 
     elements.notebookInfoPreview.innerHTML = `
       <div class="info-preview-header">
@@ -342,16 +353,25 @@
         </div>
         ${chips ? `<div class="info-preview-chips">${chips}</div>` : ""}
       </div>
+      <div class="info-preview-record-grid" aria-label="8回分の解き直し記録欄">
+        <strong class="info-preview-record-label">日付</strong>
+        ${recordCells("is-date", "／")}
+        <strong class="info-preview-record-label is-result">出来</strong>
+        ${recordCells("is-result")}
+        <strong class="info-preview-record-label">時間</strong>
+        ${recordCells("is-time", "：")}
+      </div>
       <div class="info-preview-image">問題画像</div>
       ${hint}
+      <div class="info-preview-footer"><span>DEKIRUノート</span><span>001・記録</span></div>
     `;
 
     const labels = notebookFieldDefinitions
       .filter((field) => selected.has(field.id))
       .map((field) => field.label);
     elements.csvTemplateDescription.textContent = labels.length
-      ? `${labels.join("・")}を入力できる表を作ります。Excel・Googleスプレッドシートで開けます。`
-      : "問題番号・画像名・教材情報の基本表を作ります。Excel・Googleスプレッドシートで開けます。";
+      ? `${labels.join("・")}を入力できる表を作ります。表紙の色分けに使える項目も含み、Excel・Googleスプレッドシートで開けます。`
+      : "問題番号・画像名・教材情報と、表紙の色分けに使える項目を含む基本表を作ります。";
   }
 
   function normalizeHex(value, fallback = "#f7f8f8") {
@@ -371,10 +391,6 @@
     return `#${channels.join("")}`;
   }
 
-  function coverPalette() {
-    return elements.coverColorInputs.map((input) => normalizeHex(input.value));
-  }
-
   function colorLuminance(hex) {
     const color = normalizeHex(hex);
     const channels = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255);
@@ -382,12 +398,8 @@
     return (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
   }
 
-  function toneForColorIndex(index) {
-    const numeric = Number(index);
-    if (!Number.isInteger(numeric) || numeric < 1 || numeric > 5) {
-      return { background: "#f7f8f8", border: "#ced6d2", ink: "#52635d" };
-    }
-    const background = coverPalette()[numeric - 1];
+  function toneForColor(color) {
+    const background = normalizeHex(color);
     const isDark = colorLuminance(background) < 0.34;
     return {
       background,
@@ -396,97 +408,130 @@
     };
   }
 
-  function colorNumberForProblem(problem) {
-    const mode = elements.coverColorMode.value;
-    if (mode === "difficulty") {
-      const difficulty = Number(problem.difficulty);
-      return Number.isInteger(difficulty) && difficulty >= 1 && difficulty <= 5 ? difficulty : 0;
-    }
-    if (mode === "custom") {
-      const custom = Number(problem.colorNumber);
-      return Number.isInteger(custom) && custom >= 1 && custom <= 5 ? custom : 0;
-    }
-    if (mode === "category") return categoryColorNumber(problem.category);
-    const grade = String(problem.grade || "").trim();
-    if (["１年生", "1年生"].includes(grade)) return 1;
-    if (["２年生", "2年生"].includes(grade)) return 2;
-    if (["３年生", "3年生"].includes(grade)) return 3;
-    return 0;
+  function coverValueForProblem(problem, mode = elements.coverColorMode.value) {
+    const values = {
+      grade: problem.grade,
+      difficulty: problem.difficulty,
+      category: problem.category,
+      custom: problem.colorNumber,
+    };
+    return String(values[mode] || "").trim() || "未設定";
   }
 
-  function categoryColorNumber(category) {
-    const value = String(category || "").trim();
-    if (!value) return 0;
-    const index = categoriesForColoring().indexOf(value);
-    return index >= 0 ? (index % 5) + 1 : 0;
+  function coverValueFromRecord(record, mode = elements.coverColorMode.value) {
+    const headers = {
+      grade: "学年",
+      difficulty: "難易度",
+      category: "分類",
+      custom: "色番号",
+    };
+    return String(record[headers[mode]] || "").trim() || "未設定";
   }
 
-  function categoriesForColoring() {
-    const used = [];
+  function actualCoverValues(mode = elements.coverColorMode.value) {
+    const values = [];
     for (const item of sortedItems()) {
-      const category = String(metaFor(item).category || "").trim();
-      if (category && !used.includes(category)) used.push(category);
+      const meta = metaFor(item);
+      const value = coverValueForProblem({
+        grade: meta.grade || elements.gradeName.value.trim(),
+        difficulty: meta.difficulty,
+        category: meta.category,
+        colorNumber: meta.colorNumber,
+      }, mode);
+      if (!values.includes(value)) values.push(value);
     }
-    return used.length > 0 ? used : categoryChoices.slice(0, 5);
+    return values;
   }
 
-  function categoryColorDefinitions() {
-    return categoriesForColoring().map((label, index) => ({ index: (index % 5) + 1, label }));
+  function coverAssignmentMap(mode = elements.coverColorMode.value) {
+    return state.coverColorAssignments[mode];
   }
 
-  function coverToneStyle(problem) {
-    const tone = toneForColorIndex(colorNumberForProblem(problem));
-    return `--cell-bg:${tone.background};--cell-border:${tone.border};--cell-ink:${tone.ink}`;
+  function ensureCoverColorAssignments(mode = elements.coverColorMode.value) {
+    const assignments = coverAssignmentMap(mode);
+    actualCoverValues(mode).forEach((value, index) => {
+      if (!assignments.has(value)) {
+        assignments.set(value, state.coverColorDefaults[index % state.coverColorDefaults.length]);
+      }
+    });
   }
 
-  function activeColorDefinitions() {
-    const mode = elements.coverColorMode.value;
-    if (mode === "grade") {
-      return ["1年生", "2年生", "3年生"].map((label, index) => ({ index: index + 1, label }));
-    }
-    if (mode === "difficulty") {
-      return Array.from({ length: 5 }, (_, index) => ({ index: index + 1, label: `難易度 ${index + 1}` }));
-    }
-    if (mode === "category") return categoryColorDefinitions();
-    return Array.from({ length: 5 }, (_, index) => ({ index: index + 1, label: `色番号 ${index + 1}` }));
+  function coverLabelForValue(value, mode = elements.coverColorMode.value) {
+    if (value === "未設定") return value;
+    if (mode === "difficulty") return `難易度 ${value}`;
+    if (mode === "custom") return `色番号 ${value}`;
+    return value;
+  }
+
+  function activeColorDefinitions(mode = elements.coverColorMode.value) {
+    ensureCoverColorAssignments(mode);
+    const assignments = coverAssignmentMap(mode);
+    return actualCoverValues(mode).map((value) => ({
+      key: value,
+      label: coverLabelForValue(value, mode),
+      color: assignments.get(value),
+    }));
   }
 
   function colorLegendMarkup() {
-    return activeColorDefinitions().map(({ index, label }) => {
-      const tone = toneForColorIndex(index);
+    return activeColorDefinitions().map(({ label, color }) => {
+      const tone = toneForColor(color);
       return `<span class="color-key-chip" style="background:${tone.background};border-color:${tone.border};color:${tone.ink}">${escapeHtml(label)}</span>`;
     }).join("");
   }
 
+  function coverColorForProblem(problem, mode = elements.coverColorMode.value) {
+    ensureCoverColorAssignments(mode);
+    return coverAssignmentMap(mode).get(coverValueForProblem(problem, mode)) || "#f7f8f8";
+  }
+
+  function coverToneStyle(problem) {
+    const tone = toneForColor(coverColorForProblem(problem));
+    return `--cell-bg:${tone.background};--cell-border:${tone.border};--cell-ink:${tone.ink}`;
+  }
+
+  function updateCoverColorViews() {
+    if (!state.problemCsvLoaded) {
+      elements.coverColorPreview.innerHTML = "";
+      elements.coverColorLegend.innerHTML = "";
+      return;
+    }
+    const legend = colorLegendMarkup();
+    const fallback = '<span class="color-empty">対象になる項目がありません。</span>';
+    elements.coverColorPreview.innerHTML = legend || fallback;
+    elements.coverColorLegend.innerHTML = legend;
+  }
+
   function renderCoverColorControls() {
     const mode = elements.coverColorMode.value;
-    const labels = mode === "grade"
-      ? ["1年生", "2年生", "3年生"]
-      : mode === "difficulty"
-        ? ["難易度1", "難易度2", "難易度3", "難易度4", "難易度5"]
-        : mode === "category"
-          ? ["分類の色1", "分類の色2", "分類の色3", "分類の色4", "分類の色5"]
-          : ["色番号1", "色番号2", "色番号3", "色番号4", "色番号5"];
-
-    for (const label of elements.coverColorPalette.querySelectorAll("[data-palette-index]")) {
-      const index = Number(label.dataset.paletteIndex);
-      label.hidden = index > labels.length;
-      const input = label.querySelector("[data-cover-color]");
-      label.querySelector("[data-color-label]").textContent = labels[index - 1] || `色${index}`;
-      label.querySelector("[data-color-value]").textContent = normalizeHex(input.value);
-    }
-
-    elements.coverColorHelp.textContent = mode === "grade"
-      ? "CSVの「学年」を見て、1～3年生をそれぞれの色にします。"
-      : mode === "difficulty"
-        ? "CSVの「難易度」に1～5を入力すると、同じ番号の色になります。"
-        : mode === "category"
-          ? "CSVの「分類」が同じ問題を同じ色にします。分類の登場順に色を割り当て、6種類目から5色を繰り返します。"
-          : "CSVの「色番号」に1～5を入力すると、同じ番号の色になります。";
-    elements.coverColorPreview.innerHTML = colorLegendMarkup();
-    elements.problemColorGuide.innerHTML = `<strong>表紙の色</strong>${colorLegendMarkup()}<small>${escapeHtml(elements.coverColorHelp.textContent)}</small>`;
-    elements.coverColorLegend.innerHTML = colorLegendMarkup();
     elements.colorNumberHeading.hidden = mode !== "custom";
+    if (!state.problemCsvLoaded) {
+      elements.coverColorHelp.textContent = "";
+      elements.coverColorAssignments.innerHTML = "";
+      updateCoverColorViews();
+      return;
+    }
+    elements.coverColorHelp.textContent = mode === "grade"
+      ? "CSVに記載された学年ごとに、表紙で使う色を選んでください。"
+      : mode === "difficulty"
+        ? "CSVに記載された難易度ごとに、表紙で使う色を選んでください。"
+        : mode === "category"
+          ? "CSVに記載された分類ごとに、表紙で使う色を選んでください。同じ色を複数の分類へ設定できます。"
+          : "CSVに記載された色番号ごとに、表紙で使う色を選んでください。";
+
+    const definitions = activeColorDefinitions(mode);
+    elements.coverColorAssignments.innerHTML = definitions.length
+      ? definitions.map(({ key, label, color }) => `
+          <label class="cover-color-assignment">
+            <strong>${escapeHtml(label)}</strong>
+            <span class="color-picker-wrap">
+              <input type="color" value="${normalizeHex(color)}" data-cover-assignment="${escapeHtml(key)}" aria-label="${escapeHtml(label)}の色" />
+              <output>${normalizeHex(color)}</output>
+            </span>
+          </label>
+        `).join("")
+      : '<p class="color-empty">この項目はCSVに入力されていません。別の色分け方法を選んでください。</p>';
+    updateCoverColorViews();
   }
 
   function chooseCoverColumns(problemCount) {
@@ -548,15 +593,17 @@
   }
 
   function renderCoverBuilder() {
-    renderCoverColorControls();
     const data = coverData();
-    elements.coverLocked.hidden = data.valid;
-    elements.coverContent.hidden = !data.valid;
-    elements.coverPreviewButton.disabled = !data.valid;
-    elements.coverDownloadButton.disabled = !data.valid;
-    if (!data.valid) {
+    const ready = data.valid && state.problemCsvLoaded;
+    elements.coverLocked.hidden = ready;
+    elements.coverContent.hidden = !ready;
+    elements.coverPreviewButton.disabled = !ready;
+    elements.coverDownloadButton.disabled = !ready;
+    if (!ready) {
       elements.coverRange.textContent = "—";
-      elements.coverLayoutNote.textContent = "問題情報を読み込むと表紙の構成が表示されます。";
+      elements.coverLayoutNote.textContent = state.problemCsvLoaded
+        ? "問題情報と単元区切りを確認してください。"
+        : "④で記入済みCSVを読み込むと表紙の構成が表示されます。";
       return;
     }
 
@@ -589,8 +636,8 @@
     const data = coverData();
     if (!data.valid) throw new Error("問題情報と単元区切りを確認してください。");
 
-    const coverLegend = activeColorDefinitions().map(({ index, label }) => {
-      const tone = toneForColorIndex(index);
+    const coverLegend = activeColorDefinitions().map(({ label, color }) => {
+      const tone = toneForColor(color);
       return `<span style="background:${tone.background};border-color:${tone.border};color:${tone.ink}">${escapeHtml(label)}</span>`;
     }).join("");
 
@@ -1030,11 +1077,12 @@
     elements.csvImportLabel.setAttribute("aria-disabled", String(!hasFiles));
     elements.csvRequirement.textContent = hasFiles
       ? `${items.length}枚分の入力用CSVを保存・読み込みできます。`
-      : "入力用CSVは、①で追加した画像の枚数に合わせて作られます。掲載項目と色は、画像を追加する前でも確認できます。";
+      : "入力用CSVは、①で追加した画像の枚数に合わせて作られます。解き直しページの掲載イメージは、画像を追加する前でも確認できます。";
     if (!hasFiles) {
       elements.unitList.innerHTML = "";
       elements.problemTableBody.innerHTML = "";
       elements.csvMessage.textContent = "";
+      renderCoverColorControls();
       renderCoverBuilder();
       renderNotebookBuilder();
       return;
@@ -1061,6 +1109,7 @@
     if (!number.valid) {
       elements.problemRange.textContent = "開始番号を確認";
       elements.problemTableBody.innerHTML = "";
+      renderCoverColorControls();
       renderCoverBuilder();
       renderNotebookBuilder();
       return;
@@ -1078,8 +1127,10 @@
       const meta = metaFor(item);
       const grade = meta.grade || elements.gradeName.value.trim();
       const colorProblem = { grade, category: meta.category, difficulty: meta.difficulty, colorNumber: meta.colorNumber };
-      const tone = toneForColorIndex(colorNumberForProblem(colorProblem));
-      const coloredSelectStyle = `style="background:${tone.background};border-color:${tone.border};color:${tone.ink}"`;
+      const tone = toneForColor(coverColorForProblem(colorProblem));
+      const coloredSelectStyle = state.problemCsvLoaded
+        ? `style="background:${tone.background};border-color:${tone.border};color:${tone.ink}"`
+        : "";
       const gradeStyle = elements.coverColorMode.value === "grade" ? coloredSelectStyle : "";
       const difficultyStyle = elements.coverColorMode.value === "difficulty" ? coloredSelectStyle : "";
       const categoryStyle = elements.coverColorMode.value === "category" ? coloredSelectStyle : "";
@@ -1102,6 +1153,7 @@
         </tr>
       `;
     }).join("");
+    renderCoverColorControls();
     renderCoverBuilder();
     renderNotebookBuilder();
   }
@@ -1167,6 +1219,11 @@
     for (const file of accepted) {
       state.items.push({ file, selectedIndex: state.nextSelectedIndex });
       state.nextSelectedIndex += 1;
+    }
+
+    if (accepted.length > 0 && state.problemCsvLoaded) {
+      state.problemCsvLoaded = false;
+      Object.values(state.coverColorAssignments).forEach((assignments) => assignments.clear());
     }
 
     if (rejected > 0) {
@@ -1297,13 +1354,12 @@
         .filter((field) => selected.has(field.id))
         .map((field) => field.header),
     );
-    if (elements.coverColorMode.value === "grade") requestedHeaders.add("学年");
-    if (elements.coverColorMode.value === "difficulty") requestedHeaders.add("難易度");
-    if (elements.coverColorMode.value === "category") requestedHeaders.add("分類");
-    if (elements.coverColorMode.value === "custom") requestedHeaders.add("色番号");
+    ["学年", "分類", "難易度", "色番号"].forEach((header) => requestedHeaders.add(header));
 
     const optionalHeaders = ["単元", "学年", "分類", "タイトル", "目標時間", "許容時間", "難易度", "色番号", "ヒント"];
-    const settingHeaders = ["ノート掲載項目", "表紙色分け", "色1", "色2", "色3", "色4", "色5"];
+    const settingHeaders = state.problemCsvLoaded
+      ? ["ノート掲載項目", "表紙色分け", "表紙色"]
+      : ["ノート掲載項目"];
     const headers = [
       "問題番号",
       "問題画像",
@@ -1313,8 +1369,9 @@
       ...optionalHeaders.filter((header) => requestedHeaders.has(header)),
       ...settingHeaders,
     ];
-    const palette = coverPalette();
-    const modeLabel = { grade: "学年", difficulty: "難易度", category: "分類", custom: "色番号" }[elements.coverColorMode.value];
+    const modeLabel = state.problemCsvLoaded
+      ? { grade: "学年", difficulty: "難易度", category: "分類", custom: "色番号" }[elements.coverColorMode.value]
+      : "";
     const fieldLabel = notebookFieldDefinitions
       .filter((field) => selected.has(field.id))
       .map((field) => field.label)
@@ -1340,11 +1397,12 @@
         "ヒント": meta.hint,
         "ノート掲載項目": fieldLabel,
         "表紙色分け": modeLabel,
-        "色1": palette[0],
-        "色2": palette[1],
-        "色3": palette[2],
-        "色4": palette[3],
-        "色5": palette[4],
+        "表紙色": state.problemCsvLoaded ? coverColorForProblem({
+          grade: meta.grade || elements.gradeName.value.trim(),
+          difficulty: meta.difficulty,
+          category: meta.category,
+          colorNumber: meta.colorNumber,
+        }) : "",
       };
       return headers.map((header) => record[header] || "");
     });
@@ -1396,13 +1454,13 @@
         }
       }
       const importedMode = { "学年": "grade", "難易度": "difficulty", "分類": "category", "色番号": "custom" }[firstRecord["表紙色分け"]];
-      if (importedMode) elements.coverColorMode.value = importedMode;
-      elements.coverColorInputs.forEach((input, index) => {
+      elements.coverColorMode.value = importedMode || "grade";
+      const legacyColors = defaultCoverColors.map((fallback, index) => {
         const importedColor = firstRecord[`色${index + 1}`];
-        if (/^#[0-9a-f]{6}$/i.test(importedColor || "")) input.value = importedColor;
+        return /^#[0-9a-f]{6}$/i.test(importedColor || "") ? normalizeHex(importedColor) : fallback;
       });
-      renderCoverColorControls();
-      renderNotebookInfoPreview();
+      state.coverColorDefaults = legacyColors;
+      Object.values(state.coverColorAssignments).forEach((assignments) => assignments.clear());
       const firstRaw = firstRecord["問題番号"];
       const imageDigits = String(firstRecord["問題画像"] || "").match(/^(\d+)/)?.[1] || "";
       const width = Math.max(firstRaw.length, imageDigits.length, 1);
@@ -1449,6 +1507,15 @@
         });
         matched += 1;
       }
+
+      const importedAssignments = coverAssignmentMap();
+      for (const record of records) {
+        const importedColor = record["表紙色"];
+        if (/^#[0-9a-f]{6}$/i.test(importedColor || "")) {
+          importedAssignments.set(coverValueFromRecord(record), normalizeHex(importedColor));
+        }
+      }
+      state.problemCsvLoaded = true;
 
       if (state.units.length === 0) state.units.push(createUnit(elements.startNumber.value, "", false));
       const expectedLast = firstNumber + items.length - 1;
@@ -1510,6 +1577,9 @@
     state.nextUnitId = 1;
     state.problemMeta.clear();
     state.notebookImageCache.clear();
+    state.problemCsvLoaded = false;
+    state.coverColorDefaults = [...defaultCoverColors];
+    Object.values(state.coverColorAssignments).forEach((assignments) => assignments.clear());
     elements.bookName.value = "";
     elements.gradeName.value = "";
     elements.chapterName.value = "";
@@ -1541,10 +1611,17 @@
     renderProblemInfo();
     elements.csvMessage.textContent = "";
   });
-  elements.coverColorPalette.addEventListener("input", () => {
-    renderCoverBuilder();
+  elements.coverColorAssignments.addEventListener("input", (event) => {
+    const input = event.target.closest("[data-cover-assignment]");
+    if (!input) return;
+    const color = normalizeHex(input.value);
+    coverAssignmentMap().set(input.dataset.coverAssignment, color);
+    const output = input.parentElement.querySelector("output");
+    if (output) output.textContent = color;
+    updateCoverColorViews();
   });
-  elements.coverColorPalette.addEventListener("change", () => {
+  elements.coverColorAssignments.addEventListener("change", (event) => {
+    if (!event.target.closest("[data-cover-assignment]")) return;
     renderProblemInfo();
     elements.csvMessage.textContent = "";
   });
