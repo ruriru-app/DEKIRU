@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="問題画像のPNG変換、判定済みCSVの読込・編集、学年別配色の表紙作成ができるDEKIRUノート作成ツールです。"
+      content="問題画像のPNG変換、掲載情報を選べる入力用CSV、配色を選べる表紙と見開きページを作成できるDEKIRUノートです。"
     />
-    <title>DEKIRUノート v0.5.1｜見開き印刷レイアウト</title>
+    <title>DEKIRUノート v0.6.0｜見開き印刷レイアウト</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -17,7 +17,7 @@
           <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
             <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
           </a>
-          <span class="version">v0.5.1</span>
+          <span class="version">v0.6.0</span>
         </div>
         <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
       </div>
@@ -54,7 +54,7 @@
             <li>
               <a class="workflow-link" href="#step-4" data-step-link="4">
                 <span class="workflow-index">4</span>
-                <span><strong>問題情報</strong><small>CSVを編集</small></span>
+                <span><strong>問題情報</strong><small>掲載項目と入力表</small></span>
               </a>
             </li>
             <li>
@@ -213,9 +213,9 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="info-title">問題情報を作る・読み込む</h2>
-                <span class="new-badge">v0.4.2</span>
+                <span class="new-badge">v0.6.0</span>
               </div>
-              <p>ひな形を作るほか、判定済みCSVを読み込んで、教材名・単元・判定結果をまとめて反映できます。</p>
+              <p>ノートに載せたい情報を選び、ExcelやGoogleスプレッドシートで入力できるひな形を作ります。</p>
             </div>
           </div>
         </div>
@@ -226,16 +226,91 @@
         </div>
 
         <div id="info-content" hidden>
-          <div class="csv-import">
-            <div>
-              <span class="import-kicker">判定が終わっている場合</span>
-              <strong>判定済みCSVを読み込む</strong>
-              <span>問題番号を照合し、分類・タイトル・時間・難易度・ヒントを一覧へ戻します。</span>
+          <section class="notebook-option-section" aria-labelledby="notebook-option-title">
+            <div class="subsection-heading">
+              <div>
+                <span class="section-kicker">最初に設定</span>
+                <h3 id="notebook-option-title">解き直しノートに載せる情報</h3>
+                <p>問題番号と問題画像は必ず載ります。それ以外に載せたい情報へチェックを入れてください。</p>
+              </div>
             </div>
-            <label class="button button-primary" for="csv-input">CSVを選ぶ</label>
-            <input id="csv-input" class="visually-hidden" type="file" accept=".csv,text/csv" />
+
+            <div class="notebook-option-layout">
+              <fieldset id="notebook-field-options" class="notebook-field-options">
+                <legend>掲載する項目</legend>
+                <label><input type="checkbox" data-notebook-field="title" checked /><span>タイトル</span></label>
+                <label><input type="checkbox" data-notebook-field="unit" checked /><span>単元</span></label>
+                <label><input type="checkbox" data-notebook-field="grade" checked /><span>学年</span></label>
+                <label><input type="checkbox" data-notebook-field="category" checked /><span>分類</span></label>
+                <label><input type="checkbox" data-notebook-field="target" checked /><span>目標時間</span></label>
+                <label><input type="checkbox" data-notebook-field="allowed" checked /><span>許容時間</span></label>
+                <label><input type="checkbox" data-notebook-field="difficulty" checked /><span>難易度</span></label>
+                <label><input type="checkbox" data-notebook-field="hint" checked /><span>ヒント</span></label>
+              </fieldset>
+
+              <div class="notebook-info-preview-card">
+                <span class="preview-kicker">掲載イメージ</span>
+                <div id="notebook-info-preview" class="notebook-info-preview" aria-live="polite"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="cover-color-editor" aria-labelledby="cover-color-title">
+            <div class="subsection-heading">
+              <div>
+                <h3 id="cover-color-title">表紙のグリッドの色</h3>
+                <p>色分けの基準と、印刷に使う色を選べます。</p>
+              </div>
+              <label class="compact-field">
+                <span>色の付け方</span>
+                <select id="cover-color-mode">
+                  <option value="grade">学年で色分け</option>
+                  <option value="difficulty">難易度で色分け</option>
+                  <option value="custom">色番号で指定</option>
+                </select>
+              </label>
+            </div>
+            <p id="cover-color-help" class="cover-color-help"></p>
+            <div id="cover-color-palette" class="cover-color-palette" aria-label="表紙に使う色">
+              <label data-palette-index="1"><span data-color-label>色1</span><input type="color" data-cover-color value="#e7f4e8" /><output data-color-value>#e7f4e8</output></label>
+              <label data-palette-index="2"><span data-color-label>色2</span><input type="color" data-cover-color value="#fff0d8" /><output data-color-value>#fff0d8</output></label>
+              <label data-palette-index="3"><span data-color-label>色3</span><input type="color" data-cover-color value="#e3effb" /><output data-color-value>#e3effb</output></label>
+              <label data-palette-index="4"><span data-color-label>色4</span><input type="color" data-cover-color value="#f8e3ec" /><output data-color-value>#f8e3ec</output></label>
+              <label data-palette-index="5"><span data-color-label>色5</span><input type="color" data-cover-color value="#ece6f8" /><output data-color-value>#ece6f8</output></label>
+            </div>
+            <div id="cover-color-preview" class="cover-color-preview" aria-label="選んだ色の見本"></div>
+          </section>
+
+          <div class="sheet-flow">
+            <div class="csv-export">
+              <div>
+                <span class="flow-number">1</span>
+                <strong>入力用CSVを保存</strong>
+                <span id="csv-template-description">チェックした項目を入力できる表を作ります。Excel・Googleスプレッドシートで開けます。</span>
+              </div>
+              <button id="csv-button" class="button button-primary" type="button">入力用CSVを保存</button>
+            </div>
+
+            <div class="csv-import">
+              <div>
+                <span class="flow-number">2</span>
+                <strong>記入したCSVを読み込む</strong>
+                <span>問題番号を照合し、入力した情報と色番号をこのページへ反映します。</span>
+              </div>
+              <label class="button button-primary" for="csv-input">記入済みCSVを選ぶ</label>
+              <input id="csv-input" class="visually-hidden" type="file" accept=".csv,text/csv" />
+            </div>
           </div>
+          <p id="csv-message" class="csv-message" role="status" aria-live="polite"></p>
           <p id="csv-import-message" class="csv-message" role="status" aria-live="polite"></p>
+
+          <div class="details-divider">
+            <div>
+              <span class="section-kicker">必要な場合だけ</span>
+              <strong>画面上で内容を確認・修正</strong>
+              <span>CSVを使わずに入力したり、読み込んだ内容を直したりできます。</span>
+            </div>
+          </div>
 
           <div class="book-fields">
             <label class="field">
@@ -271,17 +346,12 @@
             <div class="subsection-heading">
               <div>
                 <h3>問題情報一覧</h3>
-                <p>読み込んだ判定結果を確認・修正できます。変更した内容は保存するCSVへ反映されます。</p>
+                <p>読み込んだ内容を確認・修正できます。色番号は「色番号で指定」を選んだ時に使います。</p>
               </div>
               <span id="problem-range" class="range-badge"></span>
             </div>
 
-            <div class="grade-legend" aria-label="表紙で使用する学年別の色">
-              <strong>表紙の学年色</strong>
-              <span class="grade-chip grade-one">１年生</span>
-              <span class="grade-chip grade-two">２年生</span>
-              <span class="grade-chip grade-three">３年生</span>
-              <small>セルの背景色に使います。分類は文字情報として残します。</small>
+            <div id="problem-color-guide" class="grade-legend" aria-label="表紙で使用する色">
             </div>
 
             <div class="table-scroll" tabindex="0" aria-label="問題情報一覧。横方向にスクロールできます。">
@@ -297,6 +367,7 @@
                     <th scope="col">目標</th>
                     <th scope="col">許容</th>
                     <th scope="col">難易度</th>
+                    <th id="color-number-heading" scope="col" hidden>色番号</th>
                     <th scope="col">ヒント</th>
                   </tr>
                 </thead>
@@ -304,15 +375,6 @@
               </table>
             </div>
           </div>
-
-          <div class="csv-export">
-            <div>
-              <strong>Excelで開けるCSVを保存</strong>
-              <span>問題番号・画像名・章・単元と、入力した問題情報をまとめます。</span>
-            </div>
-            <button id="csv-button" class="button button-primary" type="button">問題情報CSVを保存</button>
-          </div>
-          <p id="csv-message" class="csv-message" role="status" aria-live="polite"></p>
         </div>
       </section>
 
@@ -331,16 +393,16 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="cover-title-heading">進捗がひと目で分かる表紙を作る</h2>
-                <span class="new-badge">v0.4.2</span>
+                <span class="new-badge">v0.6.0</span>
               </div>
-              <p>問題番号と単元を1ページにまとめ、セルの背景色を学年ごとに自動で切り替えます。</p>
+              <p>問題番号と単元を1ページにまとめ、④で決めた基準と色をグリッドへ反映します。</p>
             </div>
           </div>
         </div>
 
         <div id="cover-locked" class="info-locked">
           <strong>先に問題画像と問題情報を準備してください</strong>
-          <span>判定済みCSVを読み込むと、教材名・章・単元・学年色を自動反映できます。</span>
+          <span>入力済みCSVを読み込むと、教材名・章・単元・表紙色を自動反映できます。</span>
         </div>
 
         <div id="cover-content" hidden>
@@ -377,10 +439,7 @@
               <strong id="cover-range">—</strong>
               <span id="cover-layout-note">問題情報を読み込むと表紙の構成が表示されます。</span>
             </div>
-            <div class="cover-grade-legend" aria-label="学年別の表紙色">
-              <span class="grade-chip grade-one">１年生</span>
-              <span class="grade-chip grade-two">２年生</span>
-              <span class="grade-chip grade-three">３年生</span>
+            <div id="cover-color-legend" class="cover-grade-legend" aria-label="表紙に使用する色">
             </div>
           </div>
 
@@ -416,7 +475,7 @@
 
         <div id="notebook-locked" class="info-locked">
           <strong>先に問題画像と問題情報を準備してください</strong>
-          <span>判定済みCSVを読み込むと、タイトル・目標時間・難易度・ヒントも反映できます。</span>
+          <span>記入済みCSVを読み込むと、④で選んだ情報を解き直しページへ反映できます。</span>
         </div>
 
         <div id="notebook-content" hidden>

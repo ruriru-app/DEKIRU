@@ -52,6 +52,17 @@
     csvImportMessage: document.querySelector("#csv-import-message"),
     csvButton: document.querySelector("#csv-button"),
     csvMessage: document.querySelector("#csv-message"),
+    csvTemplateDescription: document.querySelector("#csv-template-description"),
+    notebookFieldOptions: document.querySelector("#notebook-field-options"),
+    notebookFieldInputs: Array.from(document.querySelectorAll("[data-notebook-field]")),
+    notebookInfoPreview: document.querySelector("#notebook-info-preview"),
+    coverColorMode: document.querySelector("#cover-color-mode"),
+    coverColorHelp: document.querySelector("#cover-color-help"),
+    coverColorPalette: document.querySelector("#cover-color-palette"),
+    coverColorInputs: Array.from(document.querySelectorAll("[data-cover-color]")),
+    coverColorPreview: document.querySelector("#cover-color-preview"),
+    problemColorGuide: document.querySelector("#problem-color-guide"),
+    colorNumberHeading: document.querySelector("#color-number-heading"),
     coverLocked: document.querySelector("#cover-locked"),
     coverContent: document.querySelector("#cover-content"),
     coverTopLine: document.querySelector("#cover-top-line"),
@@ -61,6 +72,7 @@
     coverRules: document.querySelector("#cover-rules"),
     coverRange: document.querySelector("#cover-range"),
     coverLayoutNote: document.querySelector("#cover-layout-note"),
+    coverColorLegend: document.querySelector("#cover-color-legend"),
     coverPreviewButton: document.querySelector("#cover-preview-button"),
     coverDownloadButton: document.querySelector("#cover-download-button"),
     coverMessage: document.querySelector("#cover-message"),
@@ -107,7 +119,7 @@
     }
 
     const label = currentPage.dataset.pageLabel || `工程${step}`;
-    document.title = `${label}｜DEKIRUノート v0.5.1`;
+    document.title = `${label}｜DEKIRUノート v0.6.0`;
 
     if (announce) {
       elements.workflowAnnouncement.textContent = `工程${step}「${label}」を開きました。`;
@@ -239,6 +251,7 @@
         target: "",
         allowed: "",
         difficulty: "",
+        colorNumber: "",
         hint: "",
         sourceName: "",
       });
@@ -267,14 +280,6 @@
     }).join("");
   }
 
-  function gradeClass(grade) {
-    const value = String(grade || "").trim();
-    if (["１年生", "1年生"].includes(value)) return "grade-one";
-    if (["２年生", "2年生"].includes(value)) return "grade-two";
-    if (["３年生", "3年生"].includes(value)) return "grade-three";
-    return "grade-unset";
-  }
-
   function gradeSummary(grades) {
     const unique = [...new Set(grades.map((grade) => String(grade || "").trim()).filter(Boolean))];
     if (unique.length === 0) return "";
@@ -288,6 +293,172 @@
       return `${full[numbers[0]]}～${full[numbers[numbers.length - 1]]}年生（問題ごと）`;
     }
     return "複数学年（問題ごと）";
+  }
+
+  const notebookFieldDefinitions = [
+    { id: "title", label: "タイトル", header: "タイトル" },
+    { id: "unit", label: "単元", header: "単元" },
+    { id: "grade", label: "学年", header: "学年" },
+    { id: "category", label: "分類", header: "分類" },
+    { id: "target", label: "目標時間", header: "目標時間" },
+    { id: "allowed", label: "許容時間", header: "許容時間" },
+    { id: "difficulty", label: "難易度", header: "難易度" },
+    { id: "hint", label: "ヒント", header: "ヒント" },
+  ];
+
+  function selectedNotebookFields() {
+    return new Set(
+      elements.notebookFieldInputs
+        .filter((input) => input.checked)
+        .map((input) => input.dataset.notebookField),
+    );
+  }
+
+  function renderNotebookInfoPreview() {
+    const selected = selectedNotebookFields();
+    const detailParts = [
+      selected.has("unit") ? "第1章 方程式" : "",
+      selected.has("grade") ? "2年生" : "",
+      selected.has("category") ? "標準問題" : "",
+    ].filter(Boolean);
+    const chips = [
+      selected.has("target") ? "<span>目標 3:00</span>" : "",
+      selected.has("allowed") ? "<span>許容 5:00</span>" : "",
+      selected.has("difficulty") ? '<span class="difficulty">★★★</span>' : "",
+    ].filter(Boolean).join("");
+    const title = selected.has("title") ? "方程式を解こう" : "問題 001";
+    const hint = selected.has("hint")
+      ? '<div class="info-preview-hint"><strong>ヒント</strong><span>移項した項の符号に注意</span></div>'
+      : "";
+
+    elements.notebookInfoPreview.innerHTML = `
+      <div class="info-preview-header">
+        <span class="info-preview-number">001</span>
+        <div class="info-preview-title">
+          <strong>${title}</strong>
+          ${detailParts.length ? `<small>${detailParts.join("・")}</small>` : ""}
+        </div>
+        ${chips ? `<div class="info-preview-chips">${chips}</div>` : ""}
+      </div>
+      <div class="info-preview-image">問題画像</div>
+      ${hint}
+    `;
+
+    const labels = notebookFieldDefinitions
+      .filter((field) => selected.has(field.id))
+      .map((field) => field.label);
+    elements.csvTemplateDescription.textContent = labels.length
+      ? `${labels.join("・")}を入力できる表を作ります。Excel・Googleスプレッドシートで開けます。`
+      : "問題番号・画像名・教材情報の基本表を作ります。Excel・Googleスプレッドシートで開けます。";
+  }
+
+  function normalizeHex(value, fallback = "#f7f8f8") {
+    const text = String(value || "").trim();
+    return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : fallback;
+  }
+
+  function mixHex(source, target, targetWeight) {
+    const from = normalizeHex(source);
+    const to = normalizeHex(target);
+    const weight = Math.max(0, Math.min(1, targetWeight));
+    const channels = [1, 3, 5].map((offset) => {
+      const start = Number.parseInt(from.slice(offset, offset + 2), 16);
+      const end = Number.parseInt(to.slice(offset, offset + 2), 16);
+      return Math.round(start + ((end - start) * weight)).toString(16).padStart(2, "0");
+    });
+    return `#${channels.join("")}`;
+  }
+
+  function coverPalette() {
+    return elements.coverColorInputs.map((input) => normalizeHex(input.value));
+  }
+
+  function colorLuminance(hex) {
+    const color = normalizeHex(hex);
+    const channels = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255);
+    const linear = channels.map((channel) => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
+  }
+
+  function toneForColorIndex(index) {
+    const numeric = Number(index);
+    if (!Number.isInteger(numeric) || numeric < 1 || numeric > 5) {
+      return { background: "#f7f8f8", border: "#ced6d2", ink: "#52635d" };
+    }
+    const background = coverPalette()[numeric - 1];
+    const isDark = colorLuminance(background) < 0.34;
+    return {
+      background,
+      border: mixHex(background, isDark ? "#ffffff" : "#315f54", 0.42),
+      ink: isDark ? "#ffffff" : mixHex(background, "#193d35", 0.72),
+    };
+  }
+
+  function colorNumberForProblem(problem) {
+    const mode = elements.coverColorMode.value;
+    if (mode === "difficulty") {
+      const difficulty = Number(problem.difficulty);
+      return Number.isInteger(difficulty) && difficulty >= 1 && difficulty <= 5 ? difficulty : 0;
+    }
+    if (mode === "custom") {
+      const custom = Number(problem.colorNumber);
+      return Number.isInteger(custom) && custom >= 1 && custom <= 5 ? custom : 0;
+    }
+    const grade = String(problem.grade || "").trim();
+    if (["１年生", "1年生"].includes(grade)) return 1;
+    if (["２年生", "2年生"].includes(grade)) return 2;
+    if (["３年生", "3年生"].includes(grade)) return 3;
+    return 0;
+  }
+
+  function coverToneStyle(problem) {
+    const tone = toneForColorIndex(colorNumberForProblem(problem));
+    return `--cell-bg:${tone.background};--cell-border:${tone.border};--cell-ink:${tone.ink}`;
+  }
+
+  function activeColorDefinitions() {
+    const mode = elements.coverColorMode.value;
+    if (mode === "grade") {
+      return ["1年生", "2年生", "3年生"].map((label, index) => ({ index: index + 1, label }));
+    }
+    if (mode === "difficulty") {
+      return Array.from({ length: 5 }, (_, index) => ({ index: index + 1, label: `難易度 ${index + 1}` }));
+    }
+    return Array.from({ length: 5 }, (_, index) => ({ index: index + 1, label: `色番号 ${index + 1}` }));
+  }
+
+  function colorLegendMarkup() {
+    return activeColorDefinitions().map(({ index, label }) => {
+      const tone = toneForColorIndex(index);
+      return `<span class="color-key-chip" style="background:${tone.background};border-color:${tone.border};color:${tone.ink}">${escapeHtml(label)}</span>`;
+    }).join("");
+  }
+
+  function renderCoverColorControls() {
+    const mode = elements.coverColorMode.value;
+    const labels = mode === "grade"
+      ? ["1年生", "2年生", "3年生"]
+      : mode === "difficulty"
+        ? ["難易度1", "難易度2", "難易度3", "難易度4", "難易度5"]
+        : ["色番号1", "色番号2", "色番号3", "色番号4", "色番号5"];
+
+    for (const label of elements.coverColorPalette.querySelectorAll("[data-palette-index]")) {
+      const index = Number(label.dataset.paletteIndex);
+      label.hidden = index > labels.length;
+      const input = label.querySelector("[data-cover-color]");
+      label.querySelector("[data-color-label]").textContent = labels[index - 1] || `色${index}`;
+      label.querySelector("[data-color-value]").textContent = normalizeHex(input.value);
+    }
+
+    elements.coverColorHelp.textContent = mode === "grade"
+      ? "CSVの「学年」を見て、1～3年生をそれぞれの色にします。"
+      : mode === "difficulty"
+        ? "CSVの「難易度」に1～5を入力すると、同じ番号の色になります。"
+        : "CSVの「色番号」に1～5を入力すると、同じ番号の色になります。";
+    elements.coverColorPreview.innerHTML = colorLegendMarkup();
+    elements.problemColorGuide.innerHTML = `<strong>表紙の色</strong>${colorLegendMarkup()}<small>${escapeHtml(elements.coverColorHelp.textContent)}</small>`;
+    elements.coverColorLegend.innerHTML = colorLegendMarkup();
+    elements.colorNumberHeading.hidden = mode !== "custom";
   }
 
   function chooseCoverColumns(problemCount) {
@@ -315,14 +486,16 @@
         unit: unitForNumber(numericNumber, ranges.ranges) || "問題一覧",
         grade: meta.grade || elements.gradeName.value.trim() || "学年未設定",
         category: meta.category || "",
+        difficulty: meta.difficulty || "",
+        colorNumber: meta.colorNumber || "",
       };
     });
 
     const groups = [];
     for (const problem of problems) {
       const previous = groups[groups.length - 1];
-      if (!previous || previous.unit !== problem.unit || previous.grade !== problem.grade) {
-        groups.push({ unit: problem.unit, grade: problem.grade, problems: [problem] });
+      if (!previous || previous.unit !== problem.unit) {
+        groups.push({ unit: problem.unit, problems: [problem] });
       } else {
         previous.problems.push(problem);
       }
@@ -347,6 +520,7 @@
   }
 
   function renderCoverBuilder() {
+    renderCoverColorControls();
     const data = coverData();
     elements.coverLocked.hidden = data.valid;
     elements.coverContent.hidden = !data.valid;
@@ -387,9 +561,14 @@
     const data = coverData();
     if (!data.valid) throw new Error("問題情報と単元区切りを確認してください。");
 
+    const coverLegend = activeColorDefinitions().map(({ index, label }) => {
+      const tone = toneForColorIndex(index);
+      return `<span style="background:${tone.background};border-color:${tone.border};color:${tone.ink}">${escapeHtml(label)}</span>`;
+    }).join("");
+
     const unitMarkup = data.groups.map((group) => {
       const cells = group.problems.map((problem) => `
-        <div class="progress-cell ${gradeClass(problem.grade)}">
+        <div class="progress-cell" style="${coverToneStyle(problem)}">
           <div class="cell-top"><div class="cell-label"><span class="problem-no">${escapeHtml(problem.label)}</span><span class="date-mark">／</span></div></div>
           <div class="cell-bottom"></div>
         </div>
@@ -398,7 +577,7 @@
         <section class="unit" style="--unit-rows:${group.rows}; flex:${group.rows} 1 0">
           <div class="unit-heading">
             <strong>${escapeHtml(group.unit)}</strong>
-            <span class="unit-grade ${gradeClass(group.grade)}">${escapeHtml(group.grade)}</span>
+            <span class="unit-color-mode">${elements.coverColorMode.value === "grade" ? "学年別" : elements.coverColorMode.value === "difficulty" ? "難易度別" : "指定色"}</span>
           </div>
           <div class="progress-grid" style="grid-template-columns:repeat(${data.columns}, minmax(0, 1fr)); grid-template-rows:repeat(${group.rows}, minmax(0, 1fr))">
             ${cells}
@@ -439,23 +618,20 @@
     .top-line { margin: 0; color: #52645e; font-size: 10pt; font-weight: 700; letter-spacing: .08em; }
     h1 { margin: 2.2mm 0 0; color: #285f54; font-size: 21pt; line-height: 1.25; letter-spacing: .04em; }
     .catchcopy { margin: 1.4mm 0 0; color: #bd742e; font-size: 9.5pt; font-weight: 800; letter-spacing: .06em; }
-    .unit-grade { padding: 1mm 2.6mm; border: .25mm solid transparent; border-radius: 999px; font-weight: 800; }
+    .color-legend { display: flex; gap: 1.5mm; justify-content: center; margin-top: 1.5mm; }
+    .color-legend span { padding: .7mm 1.8mm; border: .25mm solid transparent; border-radius: 999px; font-size: 6pt; font-weight: 800; }
+    .unit-color-mode { padding: 1mm 2.6mm; border: .25mm solid #c6d7d1; border-radius: 999px; color: #476159; background: #f3f8f6; font-size: 6.8pt; font-weight: 800; }
     .unit-list { display: flex; flex: 1; flex-direction: column; gap: 1.8mm; min-height: 0; margin-top: 2.5mm; }
     .unit { display: flex; flex-direction: column; min-height: 0; }
     .unit-heading { display: flex; flex: none; align-items: center; justify-content: space-between; height: 6mm; padding: 0 1mm; }
     .unit-heading strong { color: #3b514b; font-size: 9pt; }
-    .unit-grade { font-size: 6.8pt; }
     .progress-grid { display: grid; flex: 1; min-height: 0; gap: 1.1mm; }
-    .progress-cell { min-width: 0; min-height: 0; overflow: hidden; border: .3mm solid #aab8b3; border-radius: 1.4mm; }
+    .progress-cell { min-width: 0; min-height: 0; overflow: hidden; border: .3mm solid var(--cell-border, #aab8b3); border-radius: 1.4mm; background: var(--cell-bg, #f7f8f8); }
     .cell-top { position: relative; height: 58%; border-bottom: .25mm solid rgba(74, 91, 85, .38); }
     .cell-bottom { height: 42%; background: rgba(255,255,255,.18); }
     .cell-label { position: absolute; top: .7mm; left: 1.3mm; display: flex; gap: 2.5mm; align-items: flex-start; line-height: 1; }
-    .problem-no { font-family: Consolas, "Yu Gothic", monospace; font-size: 7.8pt; font-weight: 900; }
+    .problem-no { color: var(--cell-ink, #263a35); font-family: Consolas, "Yu Gothic", monospace; font-size: 7.8pt; font-weight: 900; }
     .date-mark { color: #7c8b86; font-size: 7pt; }
-    .grade-one { border-color: #add1b4; background-color: #f0f8f1; }
-    .grade-two { border-color: #e8c17e; background-color: #fff7e8; }
-    .grade-three { border-color: #adcbe4; background-color: #f0f7fc; }
-    .grade-unset { border-color: #ced6d2; background-color: #f7f8f8; }
     .cover-footer { display: grid; flex: none; grid-template-columns: 1.25fr 1fr; gap: 3mm; height: 34mm; margin-top: 3mm; }
     .footer-box { min-width: 0; padding: 2.3mm 3mm; border: .3mm solid #aebbb7; border-radius: 2mm; }
     .footer-box h2 { margin: 0; color: #466159; font-size: 8pt; }
@@ -465,7 +641,7 @@
     .name-line { display: flex; gap: 2mm; align-items: flex-end; margin-top: 2mm; color: #52635e; font-size: 7.5pt; }
     .name-value { flex: 1; min-height: 5mm; padding: 0 1mm 1mm; border-bottom: .25mm solid #71817c; color: #263a35; font-size: 9pt; }
     @media print {
-      html, body, .page, .progress-cell, .cell-top, .cell-bottom, .unit-grade {
+      html, body, .page, .progress-cell, .cell-top, .cell-bottom, .unit-color-mode, .color-legend span {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -483,6 +659,7 @@
         <p class="top-line">${escapeHtml(topLine)}</p>
         <h1>${escapeHtml(mainTitle)}</h1>
         <p class="catchcopy">できた！を、ひと目で。</p>
+        <div class="color-legend">${coverLegend}</div>
       </header>
       <div class="unit-list">${unitMarkup}</div>
       ${footerMarkup}
@@ -621,20 +798,26 @@
   }
 
   function notebookHeaderMarkup(problem, compact = false) {
-    const title = problem.title || problem.unit;
+    const selected = selectedNotebookFields();
+    const title = selected.has("title") && problem.title ? problem.title : `問題 ${problem.label}`;
+    const details = [
+      selected.has("unit") ? problem.unit : "",
+      selected.has("grade") ? problem.grade : "",
+      selected.has("category") ? problem.category : "",
+    ].filter(Boolean).join("・");
     const timeChips = [
-      problem.target ? `<span>目標 ${escapeHtml(problem.target)}</span>` : "",
-      problem.allowed ? `<span>許容 ${escapeHtml(problem.allowed)}</span>` : "",
-      difficultyLabel(problem.difficulty) ? `<span class="difficulty">${difficultyLabel(problem.difficulty)}</span>` : "",
+      selected.has("target") && problem.target ? `<span>目標 ${escapeHtml(problem.target)}</span>` : "",
+      selected.has("allowed") && problem.allowed ? `<span>許容 ${escapeHtml(problem.allowed)}</span>` : "",
+      selected.has("difficulty") && difficultyLabel(problem.difficulty) ? `<span class="difficulty">${difficultyLabel(problem.difficulty)}</span>` : "",
     ].filter(Boolean).join("");
     return `<header class="page-header ${compact ? "compact" : ""}">
-      <div class="page-title"><span class="number ${notebookLevelClass(problem.category)}">${escapeHtml(problem.label)}</span><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(problem.unit)}・${escapeHtml(problem.grade)}${problem.category ? `・${escapeHtml(problem.category)}` : ""}</small></div></div>
+      <div class="page-title"><span class="number ${selected.has("category") ? notebookLevelClass(problem.category) : "level-neutral"}">${escapeHtml(problem.label)}</span><div><strong>${escapeHtml(title)}</strong>${details ? `<small>${escapeHtml(details)}</small>` : ""}</div></div>
       ${timeChips ? `<div class="time-chips">${timeChips}</div>` : ""}
     </header>`;
   }
 
   function notebookPageMarkup(problem) {
-    const hint = problem.hint
+    const hint = selectedNotebookFields().has("hint") && problem.hint
       ? `<aside class="hint-box"><strong>ヒント</strong><span>${escapeHtml(problem.hint)}</span></aside>`
       : "";
     return `<section class="page left-page">
@@ -798,7 +981,16 @@
     }).join("");
   }
 
+  function colorNumberOptions(selected) {
+    const choices = ["", "1", "2", "3", "4", "5"];
+    return choices.map((choice) => {
+      const label = choice || "未設定";
+      return `<option value="${choice}" ${choice === selected ? "selected" : ""}>${label}</option>`;
+    }).join("");
+  }
+
   function renderProblemInfo() {
+    renderNotebookInfoPreview();
     const number = startNumberInfo();
     const items = sortedItems();
     const hasFiles = items.length > 0;
@@ -852,17 +1044,26 @@
       const unitName = result.valid ? unitForNumber(problemNumber, result.ranges) : "";
       const meta = metaFor(item);
       const grade = meta.grade || elements.gradeName.value.trim();
+      const colorProblem = { grade, difficulty: meta.difficulty, colorNumber: meta.colorNumber };
+      const tone = toneForColorIndex(colorNumberForProblem(colorProblem));
+      const coloredSelectStyle = `style="background:${tone.background};border-color:${tone.border};color:${tone.ink}"`;
+      const gradeStyle = elements.coverColorMode.value === "grade" ? coloredSelectStyle : "";
+      const difficultyStyle = elements.coverColorMode.value === "difficulty" ? coloredSelectStyle : "";
+      const colorNumberCell = elements.coverColorMode.value === "custom"
+        ? `<td><select data-meta-field="colorNumber" aria-label="問題 ${escapeHtml(numberLabel)} の色番号" ${coloredSelectStyle}>${colorNumberOptions(meta.colorNumber)}</select></td>`
+        : "";
       return `
         <tr data-item-id="${item.selectedIndex}">
           <td>${escapeHtml(numberLabel)}</td>
           <td>${escapeHtml(imageName)}</td>
           <td>${escapeHtml(unitName || "—")}</td>
-          <td class="grade-cell ${gradeClass(grade)}"><select data-meta-field="grade" aria-label="問題 ${escapeHtml(numberLabel)} の学年">${gradeOptions(grade)}</select></td>
+          <td class="grade-cell"><select data-meta-field="grade" aria-label="問題 ${escapeHtml(numberLabel)} の学年" ${gradeStyle}>${gradeOptions(grade)}</select></td>
           <td><select data-meta-field="category" aria-label="問題 ${escapeHtml(numberLabel)} の分類">${categoryOptions(meta.category)}</select></td>
           <td><input class="title-input" data-meta-field="title" type="text" value="${escapeHtml(meta.title)}" aria-label="問題 ${escapeHtml(numberLabel)} のタイトル" /></td>
           <td><input class="time-input" data-meta-field="target" type="text" value="${escapeHtml(meta.target)}" placeholder="3:00" aria-label="問題 ${escapeHtml(numberLabel)} の目標時間" /></td>
           <td><input class="time-input" data-meta-field="allowed" type="text" value="${escapeHtml(meta.allowed)}" placeholder="5:00" aria-label="問題 ${escapeHtml(numberLabel)} の許容時間" /></td>
-          <td><select data-meta-field="difficulty" aria-label="問題 ${escapeHtml(numberLabel)} の難易度">${difficultyOptions(meta.difficulty)}</select></td>
+          <td><select data-meta-field="difficulty" aria-label="問題 ${escapeHtml(numberLabel)} の難易度" ${difficultyStyle}>${difficultyOptions(meta.difficulty)}</select></td>
+          ${colorNumberCell}
           <td><input class="hint-input" data-meta-field="hint" type="text" value="${escapeHtml(meta.hint)}" aria-label="問題 ${escapeHtml(numberLabel)} のヒント" /></td>
         </tr>
       `;
@@ -1056,47 +1257,68 @@
       return;
     }
 
+    const selected = selectedNotebookFields();
+    const requestedHeaders = new Set(
+      notebookFieldDefinitions
+        .filter((field) => selected.has(field.id))
+        .map((field) => field.header),
+    );
+    if (elements.coverColorMode.value === "grade") requestedHeaders.add("学年");
+    if (elements.coverColorMode.value === "difficulty") requestedHeaders.add("難易度");
+    if (elements.coverColorMode.value === "custom") requestedHeaders.add("色番号");
+
+    const optionalHeaders = ["単元", "学年", "分類", "タイトル", "目標時間", "許容時間", "難易度", "色番号", "ヒント"];
+    const settingHeaders = ["ノート掲載項目", "表紙色分け", "色1", "色2", "色3", "色4", "色5"];
     const headers = [
       "問題番号",
       "問題画像",
       "元画像",
       "教材名",
-      "学年",
       "章",
-      "単元",
-      "分類",
-      "タイトル",
-      "目標時間",
-      "許容時間",
-      "難易度",
-      "ヒント",
+      ...optionalHeaders.filter((header) => requestedHeaders.has(header)),
+      ...settingHeaders,
     ];
+    const palette = coverPalette();
+    const modeLabel = { grade: "学年", difficulty: "難易度", custom: "色番号" }[elements.coverColorMode.value];
+    const fieldLabel = notebookFieldDefinitions
+      .filter((field) => selected.has(field.id))
+      .map((field) => field.label)
+      .join("、");
     const rows = items.map((item, index) => {
       const problemNumber = Number(number.raw) + index;
       const numberLabel = Core.outputName(number.raw, index).replace(".png", "");
       const meta = metaFor(item);
-      return [
-        numberLabel,
-        `${numberLabel}.png`,
-        meta.sourceName || item.file.name,
-        elements.bookName.value.trim(),
-        meta.grade || elements.gradeName.value.trim(),
-        elements.chapterName.value.trim(),
-        unitForNumber(problemNumber, result.ranges),
-        meta.category,
-        meta.title,
-        meta.target,
-        meta.allowed,
-        meta.difficulty,
-        meta.hint,
-      ];
+      const record = {
+        "問題番号": numberLabel,
+        "問題画像": `${numberLabel}.png`,
+        "元画像": meta.sourceName || item.file.name,
+        "教材名": elements.bookName.value.trim(),
+        "章": elements.chapterName.value.trim(),
+        "単元": unitForNumber(problemNumber, result.ranges),
+        "学年": meta.grade || elements.gradeName.value.trim(),
+        "分類": meta.category,
+        "タイトル": meta.title,
+        "目標時間": meta.target,
+        "許容時間": meta.allowed,
+        "難易度": meta.difficulty,
+        "色番号": meta.colorNumber,
+        "ヒント": meta.hint,
+        "ノート掲載項目": fieldLabel,
+        "表紙色分け": modeLabel,
+        "色1": palette[0],
+        "色2": palette[1],
+        "色3": palette[2],
+        "色4": palette[3],
+        "色5": palette[4],
+      };
+      return headers.map((header) => record[header] || "");
     });
 
     const first = Core.outputName(number.raw, 0).replace(".png", "");
     const last = Core.outputName(number.raw, items.length - 1).replace(".png", "");
     const csv = Core.makeCsv(headers, rows);
     downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `DEKIRU_problem_info_${first}-${last}.csv`);
-    elements.csvMessage.textContent = `${first}～${last}の問題情報CSVを保存しました。`;
+    elements.csvMessage.textContent = `${first}～${last}の入力用CSVを保存しました。入力後、このページの「記入済みCSVを選ぶ」から読み込んでください。`;
   }
 
   function rowObjects(csvRows) {
@@ -1130,6 +1352,22 @@
       const orderedNumbers = [...byNumber.keys()].sort((a, b) => a - b);
       if (orderedNumbers.length === 0) throw new Error("問題情報がありません。");
       const firstRecord = byNumber.get(orderedNumbers[0]);
+      const importedFields = firstRecord["ノート掲載項目"];
+      if (importedFields !== undefined) {
+        const labels = new Set(String(importedFields).split(/[、,／/]/).map((value) => value.trim()).filter(Boolean));
+        for (const input of elements.notebookFieldInputs) {
+          const definition = notebookFieldDefinitions.find((field) => field.id === input.dataset.notebookField);
+          input.checked = Boolean(definition && labels.has(definition.label));
+        }
+      }
+      const importedMode = { "学年": "grade", "難易度": "difficulty", "色番号": "custom" }[firstRecord["表紙色分け"]];
+      if (importedMode) elements.coverColorMode.value = importedMode;
+      elements.coverColorInputs.forEach((input, index) => {
+        const importedColor = firstRecord[`色${index + 1}`];
+        if (/^#[0-9a-f]{6}$/i.test(importedColor || "")) input.value = importedColor;
+      });
+      renderCoverColorControls();
+      renderNotebookInfoPreview();
       const firstRaw = firstRecord["問題番号"];
       const imageDigits = String(firstRecord["問題画像"] || "").match(/^(\d+)/)?.[1] || "";
       const width = Math.max(firstRaw.length, imageDigits.length, 1);
@@ -1170,6 +1408,7 @@
           target: record["目標時間"] || "",
           allowed: record["許容時間"] || "",
           difficulty: record["難易度"] || "",
+          colorNumber: /^[1-5]$/.test(record["色番号"] || "") ? record["色番号"] : "",
           hint: record["ヒント"] || "",
           sourceName: record["元画像"] || "",
         });
@@ -1192,7 +1431,11 @@
         }
       }
       if (missing.length === 0 && extra.length === 0 && records.length === items.length) {
-        elements.csvImportMessage.textContent = `${matched}問の判定結果を読み込みました。学年：${gradeStarts.join("、")}。`;
+        const restored = [];
+        if ("学年" in firstRecord) restored.push(`学年：${gradeStarts.join("、")}`);
+        if (firstRecord["表紙色分け"]) restored.push("表紙の色設定");
+        if (firstRecord["ノート掲載項目"] !== undefined) restored.push("ノートの掲載項目");
+        elements.csvImportMessage.textContent = `${matched}問の問題情報を読み込みました。${restored.length ? `${restored.join("、")}も反映しました。` : ""}`;
       } else {
         const notes = [];
         if (missing.length) notes.push(`画像側に対応する情報なし：${missing.join("、")}`);
@@ -1254,6 +1497,22 @@
   });
   elements.exportButton.addEventListener("click", exportZip);
   elements.csvButton.addEventListener("click", exportCsv);
+  elements.notebookFieldOptions.addEventListener("change", () => {
+    renderNotebookInfoPreview();
+    renderNotebookBuilder();
+    elements.csvMessage.textContent = "";
+  });
+  elements.coverColorMode.addEventListener("change", () => {
+    renderProblemInfo();
+    elements.csvMessage.textContent = "";
+  });
+  elements.coverColorPalette.addEventListener("input", () => {
+    renderCoverBuilder();
+  });
+  elements.coverColorPalette.addEventListener("change", () => {
+    renderProblemInfo();
+    elements.csvMessage.textContent = "";
+  });
   elements.csvInput.addEventListener("change", (event) => {
     const file = event.target.files && event.target.files[0];
     if (file) importProblemCsv(file);
@@ -1329,7 +1588,7 @@
     const item = state.items.find((candidate) => candidate.selectedIndex === Number(row.dataset.itemId));
     if (item) {
       metaFor(item)[control.dataset.metaField] = control.value;
-      if (control.dataset.metaField === "grade") renderProblemInfo();
+      if (["grade", "difficulty", "colorNumber"].includes(control.dataset.metaField)) renderProblemInfo();
     }
   });
 
@@ -1363,5 +1622,7 @@
 
   updateStickyLayout();
   showWorkflowStep();
+  renderCoverColorControls();
+  renderNotebookInfoPreview();
   render();
 })();
