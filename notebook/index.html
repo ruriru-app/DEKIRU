@@ -7,8 +7,8 @@
       name="description"
       content="問題画像のPNG変換、掲載情報を選べる入力用CSV、配色を選べる表紙と見開きページを作成できるDEKIRUノートです。"
     />
-    <title>DEKIRUノート v0.7.1｜見開き印刷レイアウト</title>
-    <link rel="stylesheet" href="styles.css?v=0.7.1" />
+    <title>DEKIRUノート v0.7.2｜見開き印刷レイアウト</title>
+    <link rel="stylesheet" href="styles.css?v=0.7.2" />
   </head>
   <body>
     <header class="site-header">
@@ -17,7 +17,7 @@
           <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
             <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
           </a>
-          <span class="version">v0.7.1</span>
+          <span class="version">v0.7.2</span>
         </div>
         <div class="header-side">
           <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
@@ -221,7 +221,7 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="info-title">問題情報を作る・読み込む</h2>
-                <span class="new-badge">v0.7.1</span>
+                <span class="new-badge">v0.7.2</span>
               </div>
               <p>ノートに載せたい情報を選び、ExcelやGoogleスプレッドシートで入力できるひな形を作ります。</p>
             </div>
@@ -368,7 +368,7 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="cover-title-heading">進捗がひと目で分かる表紙を作る</h2>
-                <span class="new-badge">v0.7.1</span>
+                <span class="new-badge">v0.7.2</span>
               </div>
               <p>問題番号と単元を1ページにまとめます。色分けしない表紙は、CSVを読み込まなくても作れます。</p>
             </div>
@@ -467,23 +467,23 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="notebook-title-heading">解き直しページを作る</h2>
-                <span class="new-badge">v0.5.1</span>
+                <span class="new-badge">v0.7.2</span>
               </div>
-              <p>各問題につき、記録欄付きの左ページと、7mm罫線付きの右ページを自動生成します。</p>
+              <p>工程⑤の表紙と、各問題の記録ページ・7mm罫線付き演習ページをひとつにまとめます。</p>
             </div>
           </div>
         </div>
 
         <div id="notebook-locked" class="info-locked">
-          <strong>先に問題画像と問題情報を準備してください</strong>
-          <span>記入済みCSVを読み込むと、④で選んだ情報を解き直しページへ反映できます。</span>
+          <strong>解き直しノートを作る準備がまだ整っていません</strong>
+          <span>①の画像、②の開始番号、④の単元区切りを確認してください。CSVの読み込みは必須ではありません。</span>
         </div>
 
         <div id="notebook-content" hidden>
           <div class="notebook-summary" aria-live="polite">
             <div>
               <strong id="notebook-range">—</strong>
-              <span id="notebook-layout-note">問題情報を読み込むとページ数が表示されます。</span>
+              <span id="notebook-layout-note">画像と開始番号を確認するとページ数が表示されます。</span>
             </div>
             <div class="notebook-specs">
               <span>記録欄 8回分</span>
@@ -492,9 +492,17 @@
             </div>
           </div>
 
+          <label class="notebook-cover-option">
+            <input id="notebook-include-cover" type="checkbox" checked />
+            <span>
+              <strong>工程⑤で設定した表紙を先頭に付ける</strong>
+              <small>表紙、記録ページ、演習ページをひとつのHTMLにまとめます。</small>
+            </span>
+          </label>
+
           <div class="notebook-actions">
-            <button id="notebook-preview-button" class="button button-secondary" type="button">解き直しページを開いて確認</button>
-            <button id="notebook-download-button" class="button button-primary" type="button">解き直しページHTMLを保存</button>
+            <button id="notebook-preview-button" class="button button-secondary" type="button">解き直しノートを開いて確認</button>
+            <button id="notebook-download-button" class="button button-primary" type="button">解き直しノートHTMLを保存</button>
           </div>
 
           <div id="notebook-progress-wrap" class="progress-wrap" hidden>
@@ -544,7 +552,7 @@
       <span>画像と問題情報はこの端末内へ自動保存され、外部には送信されません。バックアップには「作業データを保存」をお使いください。</span>
     </footer>
 
-    <script src="core.js?v=0.7.1"></script>
-    <script src="app.js?v=0.7.1"></script>
+    <script src="core.js?v=0.7.2"></script>
+    <script src="app.js?v=0.7.2"></script>
   </body>
 </html>

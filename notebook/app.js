@@ -2,7 +2,7 @@
   "use strict";
 
   const Core = window.DEKIRUCore;
-  const APP_VERSION = "0.7.1";
+  const APP_VERSION = "0.7.2";
   const PROJECT_FORMAT = "DEKIRU Notebook Project";
   const PROJECT_FORMAT_VERSION = 1;
   const PROJECT_DB_NAME = "dekiru-notebook-projects";
@@ -102,6 +102,7 @@
     notebookContent: document.querySelector("#notebook-content"),
     notebookRange: document.querySelector("#notebook-range"),
     notebookLayoutNote: document.querySelector("#notebook-layout-note"),
+    notebookIncludeCover: document.querySelector("#notebook-include-cover"),
     notebookPreviewButton: document.querySelector("#notebook-preview-button"),
     notebookDownloadButton: document.querySelector("#notebook-download-button"),
     notebookProgressWrap: document.querySelector("#notebook-progress-wrap"),
@@ -213,6 +214,7 @@
         coverName: elements.coverName.value,
         coverFooterMode: elements.coverFooterMode.value,
         coverRules: elements.coverRules.value,
+        notebookIncludeCover: elements.notebookIncludeCover.checked,
       },
     };
   }
@@ -389,6 +391,7 @@
       elements.coverFooterMode.value = settings.coverFooterMode;
     }
     elements.coverRules.value = String(settings.coverRules || "");
+    elements.notebookIncludeCover.checked = settings.notebookIncludeCover !== false;
     elements.selectionMessage.textContent = `${restoredItems.length}枚の画像と作業内容を復元しました。`;
     elements.resultMessage.textContent = "";
     elements.csvImportMessage.classList.remove("error");
@@ -1167,15 +1170,20 @@
     elements.notebookContent.hidden = !data.valid;
     elements.notebookPreviewButton.disabled = !data.valid || state.busy;
     elements.notebookDownloadButton.disabled = !data.valid || state.busy;
+    elements.notebookIncludeCover.disabled = state.busy;
     if (!data.valid) {
       elements.notebookRange.textContent = "—";
-      elements.notebookLayoutNote.textContent = "問題情報を読み込むとページ数が表示されます。";
+      elements.notebookLayoutNote.textContent = "①の画像、②の開始番号、④の単元区切りを確認してください。";
       return;
     }
     const first = data.problems[0].label;
     const last = data.problems[data.problems.length - 1].label;
-    elements.notebookRange.textContent = `${first}～${last}｜${data.problems.length}問・${data.problems.length * 2}ページ`;
-    elements.notebookLayoutNote.textContent = "各問題を、記録用の左ページと演習用の右ページへ配置します。";
+    const coverPages = elements.notebookIncludeCover.checked ? 1 : 0;
+    const totalPages = (data.problems.length * 2) + coverPages;
+    elements.notebookRange.textContent = `${first}～${last}｜${data.problems.length}問・全${totalPages}ページ`;
+    elements.notebookLayoutNote.textContent = elements.notebookIncludeCover.checked
+      ? "表紙を1ページ目に置き、各問題を記録用の左ページと演習用の右ページへ配置します。"
+      : "各問題を、記録用の左ページと演習用の右ページへ配置します。";
   }
 
   function updateNotebookProgress(completed, total, label) {
@@ -1273,6 +1281,57 @@
     </section>`;
   }
 
+  function notebookCoverPageMarkup() {
+    const data = coverData();
+    if (!data.valid) throw new Error("表紙の問題番号と単元区切りを確認してください。");
+
+    const coverLegend = activeColorDefinitions().map(({ label, color }) => {
+      const tone = toneForColor(color);
+      return `<span style="background:${tone.background};border-color:${tone.border};color:${tone.ink}">${escapeHtml(label)}</span>`;
+    }).join("");
+    const colorModeLabel = { grade: "学年別", difficulty: "難易度別", category: "分類別", custom: "指定色" }[elements.coverColorMode.value] || "";
+    const units = data.groups.map((group) => {
+      const cells = group.problems.map((problem) => `
+        <div class="progress-cell" style="${coverToneStyle(problem)}">
+          <div class="cell-top"><div class="cell-label"><span class="problem-no">${escapeHtml(problem.label)}</span><span class="date-mark">／</span></div></div>
+          <div class="cell-bottom"></div>
+        </div>
+      `).join("");
+      return `
+        <section class="unit" style="--unit-rows:${group.rows}; flex:${group.rows} 1 0">
+          <div class="unit-heading">
+            <strong>${escapeHtml(group.unit)}</strong>
+            ${colorModeLabel ? `<span class="unit-color-mode">${colorModeLabel}</span>` : ""}
+          </div>
+          <div class="progress-grid" style="grid-template-columns:repeat(${data.columns}, minmax(0, 1fr)); grid-template-rows:repeat(${group.rows}, minmax(0, 1fr))">
+            ${cells}
+          </div>
+        </section>
+      `;
+    }).join("");
+    const topLine = elements.coverTopLine.value.trim() || elements.bookName.value.trim() || "DEKIRUノート";
+    const mainTitle = elements.coverMainTitle.value.trim() || "解き直しノート";
+    const printedName = elements.coverName.value.trim();
+    const footer = showCoverFooter(data) ? `
+      <footer class="cover-footer">
+        <section class="footer-box"><h2>メモ</h2><div class="memo-lines"><div class="memo-line"></div><div class="memo-line"></div><div class="memo-line"></div><div class="memo-line"></div></div></section>
+        <section class="footer-box"><h2>シールのルール</h2><div class="rules-body">${coverRulesMarkup()}</div><div class="name-line"><span>名前</span><span class="name-value">${escapeHtml(printedName)}</span></div></section>
+      </footer>` : "";
+
+    return `<section class="page cover-page">
+      <div class="page-inner">
+        <header class="cover-header">
+          <p class="top-line">${escapeHtml(topLine)}</p>
+          <h1>${escapeHtml(mainTitle)}</h1>
+          <p class="catchcopy">できた！を、ひと目で。</p>
+          ${coverLegend ? `<div class="color-legend">${coverLegend}</div>` : ""}
+        </header>
+        <div class="unit-list">${units}</div>
+        ${footer}
+      </div>
+    </section>`;
+  }
+
   async function buildNotebookHtml() {
     const data = notebookData();
     if (!data.valid) throw new Error("問題画像と問題情報を確認してください。");
@@ -1286,7 +1345,8 @@
       updateNotebookProgress(index + 1, data.problems.length);
     }
 
-    const pages = data.problems.map(notebookPageMarkup).join("");
+    const coverPage = elements.notebookIncludeCover.checked ? notebookCoverPageMarkup() : "";
+    const pages = `${coverPage}${data.problems.map(notebookPageMarkup).join("")}`;
     const bookName = elements.bookName.value.trim() || "DEKIRUノート";
     const chapterName = elements.chapterName.value.trim() || "解き直しノート";
     const encodedSources = JSON.stringify(imageSources).replaceAll("<", "\\u003c");
@@ -1296,7 +1356,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(chapterName)} 解き直しページ</title>
+  <title>${escapeHtml(chapterName)} 解き直しノート</title>
   <style>
     * { box-sizing: border-box; }
     @page { size: A4 portrait; margin: 0; }
@@ -1308,8 +1368,35 @@
     .page { position: relative; width: 210mm; height: 297mm; margin: 16px auto; padding: 9mm 8mm 7mm; overflow: hidden; break-after: page; background: white; box-shadow: 0 10px 35px rgba(29,54,47,.18); }
     .page.left-page { padding-right: 18mm; }
     .page.right-page { padding-left: 18mm; }
+    .page.cover-page { padding: 10mm 6mm 8mm 12mm; }
     .page:last-of-type { break-after: auto; }
     .page-inner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+    .cover-page .cover-header { flex: none; text-align: center; }
+    .cover-page .top-line { margin: 0; color: #52645e; font-size: 10pt; font-weight: 700; letter-spacing: .08em; }
+    .cover-page h1 { margin: 2.2mm 0 0; color: #285f54; font-size: 21pt; line-height: 1.25; letter-spacing: .04em; }
+    .cover-page .catchcopy { margin: 1.4mm 0 0; color: #bd742e; font-size: 9.5pt; font-weight: 800; letter-spacing: .06em; }
+    .cover-page .color-legend { display: flex; gap: 1.5mm; justify-content: center; margin-top: 1.5mm; }
+    .cover-page .color-legend span { padding: .7mm 1.8mm; border: .25mm solid transparent; border-radius: 999px; font-size: 6pt; font-weight: 800; }
+    .cover-page .unit-color-mode { padding: 1mm 2.6mm; border: .25mm solid #c6d7d1; border-radius: 999px; color: #476159; background: #f3f8f6; font-size: 6.8pt; font-weight: 800; }
+    .cover-page .unit-list { display: flex; flex: 1; flex-direction: column; gap: 1.8mm; min-height: 0; margin-top: 2.5mm; }
+    .cover-page .unit { display: flex; flex-direction: column; min-height: 0; }
+    .cover-page .unit-heading { display: flex; flex: none; align-items: center; justify-content: space-between; height: 6mm; padding: 0 1mm; }
+    .cover-page .unit-heading strong { color: #3b514b; font-size: 9pt; }
+    .cover-page .progress-grid { display: grid; flex: 1; min-height: 0; gap: 1.1mm; }
+    .cover-page .progress-cell { min-width: 0; min-height: 0; overflow: hidden; border: .3mm solid var(--cell-border, #aab8b3); border-radius: 1.4mm; background: var(--cell-bg, #f7f8f8); }
+    .cover-page .cell-top { position: relative; height: 58%; border-bottom: .25mm solid rgba(74, 91, 85, .38); }
+    .cover-page .cell-bottom { height: 42%; background: rgba(255,255,255,.18); }
+    .cover-page .cell-label { position: absolute; top: .7mm; left: 1.3mm; display: flex; gap: 2.5mm; align-items: flex-start; line-height: 1; }
+    .cover-page .problem-no { color: var(--cell-ink, #263a35); font-family: Consolas, "Yu Gothic", monospace; font-size: 7.8pt; font-weight: 900; }
+    .cover-page .date-mark { color: #7c8b86; font-size: 7pt; }
+    .cover-page .cover-footer { display: grid; flex: none; grid-template-columns: 1.25fr 1fr; gap: 3mm; height: 34mm; margin-top: 3mm; }
+    .cover-page .footer-box { min-width: 0; padding: 2.3mm 3mm; border: .3mm solid #aebbb7; border-radius: 2mm; }
+    .cover-page .footer-box h2 { margin: 0; color: #466159; font-size: 8pt; }
+    .cover-page .memo-lines, .cover-page .rules-body { margin-top: 1.6mm; }
+    .cover-page .memo-line, .cover-page .write-line { height: 5.6mm; border-bottom: .22mm solid #c4cdc9; }
+    .cover-page .rule-text { min-height: 5.3mm; padding: .5mm 0; border-bottom: .22mm solid #d1d8d5; font-size: 7pt; line-height: 1.45; }
+    .cover-page .name-line { display: flex; gap: 2mm; align-items: flex-end; margin-top: 2mm; color: #52635e; font-size: 7.5pt; }
+    .cover-page .name-value { flex: 1; min-height: 5mm; padding: 0 1mm 1mm; border-bottom: .25mm solid #71817c; color: #263a35; font-size: 9pt; }
     .page-header { display: flex; flex: none; gap: 4mm; align-items: center; justify-content: space-between; min-height: 17mm; padding-bottom: 2mm; border-bottom: .35mm solid #7fa69b; }
     .page-header.compact { min-height: 15mm; }
     .page-title { display: flex; min-width: 0; gap: 3mm; align-items: center; }
@@ -1349,7 +1436,7 @@
   </style>
 </head>
 <body>
-  <div class="print-toolbar"><button type="button" onclick="window.print()">印刷・PDF保存</button><span>${escapeHtml(bookName)}｜A4・倍率100％・両面印刷（長辺とじ）</span></div>
+  <div class="print-toolbar"><button type="button" onclick="window.print()">印刷・PDF保存</button><span>${escapeHtml(bookName)}｜A4・倍率100％・両面印刷（長辺とじ）${elements.notebookIncludeCover.checked ? "・表紙付き" : ""}</span></div>
   ${pages}
   <script>
     const imageSources = ${encodedSources};
@@ -1367,6 +1454,27 @@
     return `DEKIRU_notebook_${first}-${last}.html`;
   }
 
+  function showNotebookPreparingPage(previewWindow) {
+    const target = elements.notebookIncludeCover.checked ? "表紙と解き直しページ" : "解き直しページ";
+    previewWindow.document.open();
+    previewWindow.document.write(`<!doctype html>
+      <html lang="ja"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>DEKIRUノートを作成中</title>
+      <style>
+        *{box-sizing:border-box}body{display:grid;min-height:100vh;margin:0;place-items:center;color:#294d44;background:#edf3f0;font-family:"Yu Gothic","Hiragino Kaku Gothic ProN",sans-serif}
+        main{width:min(520px,calc(100% - 40px));padding:42px 32px;border:1px solid #c9ddd5;border-radius:22px;background:white;box-shadow:0 18px 50px rgba(34,73,63,.14);text-align:center}
+        .mark{display:grid;width:54px;height:54px;margin:0 auto 20px;place-items:center;border-radius:50%;color:white;background:#2e6d5f;font-weight:900;animation:pulse 1.25s ease-in-out infinite}
+        h1{margin:0;font-size:1.35rem}p{margin:12px 0 0;color:#64756f;font-size:.92rem;line-height:1.75}@keyframes pulse{50%{transform:scale(.92);opacity:.65}}
+      </style></head><body><main><div class="mark">作成中</div><h1>${target}を準備しています</h1><p>画像を読み込み、印刷用のページにまとめています。<br />このタブはそのままでお待ちください。</p></main></body></html>`);
+    previewWindow.document.close();
+  }
+
+  function showNotebookPreviewError(previewWindow, message) {
+    if (!previewWindow || previewWindow.closed) return;
+    previewWindow.document.title = "DEKIRUノートを作成できませんでした";
+    previewWindow.document.body.innerHTML = `<main><div class="mark">!</div><h1>作成できませんでした</h1><p>${escapeHtml(message)}</p></main>`;
+  }
+
   async function generateNotebook(mode) {
     if (state.busy) return;
     const previewWindow = mode === "preview" ? window.open("", "_blank") : null;
@@ -1375,12 +1483,13 @@
       elements.notebookMessage.textContent = "新しいタブを開けませんでした。ポップアップ設定を確認してください。";
       return;
     }
+    if (previewWindow) showNotebookPreparingPage(previewWindow);
 
     state.busy = true;
     elements.notebookMessage.classList.remove("error");
     elements.notebookMessage.textContent = "";
     elements.notebookProgressWrap.hidden = false;
-    updateNotebookProgress(0, notebookData().problems.length, "解き直しページの準備を始めます…");
+    updateNotebookProgress(0, notebookData().problems.length, "解き直しノートの準備を始めます…");
     renderNotebookBuilder();
     try {
       const html = await buildNotebookHtml();
@@ -1389,15 +1498,15 @@
         const url = URL.createObjectURL(blob);
         previewWindow.location.href = url;
         setTimeout(() => URL.revokeObjectURL(url), 300000);
-        elements.notebookMessage.textContent = "解き直しページを新しいタブで開きました。";
+        elements.notebookMessage.textContent = "解き直しノートを新しいタブで開きました。";
       } else {
         downloadBlob(blob, safeNotebookFileName());
-        elements.notebookMessage.textContent = "解き直しページHTMLを保存しました。";
+        elements.notebookMessage.textContent = "解き直しノートHTMLを保存しました。";
       }
       updateNotebookProgress(notebookData().problems.length, notebookData().problems.length, "全ページの準備ができました。");
     } catch (error) {
       console.error(error);
-      if (previewWindow) previewWindow.close();
+      showNotebookPreviewError(previewWindow, error.message);
       elements.notebookMessage.classList.add("error");
       elements.notebookMessage.textContent = `作成できませんでした：${error.message}`;
     } finally {
@@ -2138,6 +2247,7 @@
     elements.coverName.value = "";
     elements.coverRules.value = "";
     elements.coverFooterMode.value = "auto";
+    elements.notebookIncludeCover.checked = true;
     elements.coverMessage.textContent = "";
     elements.notebookMessage.textContent = "";
     elements.notebookProgressWrap.hidden = true;
@@ -2181,6 +2291,7 @@
   elements.coverDownloadButton.addEventListener("click", downloadCoverHtml);
   elements.notebookPreviewButton.addEventListener("click", () => generateNotebook("preview"));
   elements.notebookDownloadButton.addEventListener("click", () => generateNotebook("download"));
+  elements.notebookIncludeCover.addEventListener("change", renderNotebookBuilder);
   elements.coverFooterMode.addEventListener("change", renderCoverBuilder);
   elements.gradeName.addEventListener("change", renderProblemInfo);
   elements.bookName.addEventListener("change", () => {

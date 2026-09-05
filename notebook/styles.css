@@ -1209,6 +1209,39 @@ select:focus-visible {
   font-weight: 700;
 }
 
+.notebook-cover-option {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 15px 17px;
+  align-items: flex-start;
+  border: 1px solid #cbded6;
+  border-radius: 13px;
+  color: var(--green-dark);
+  background: var(--green-soft);
+  cursor: pointer;
+}
+
+.notebook-cover-option input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--green);
+}
+
+.notebook-cover-option span,
+.notebook-cover-option strong,
+.notebook-cover-option small {
+  display: block;
+}
+
+.notebook-cover-option small {
+  margin-top: 4px;
+  color: #60716b;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
 .notebook-actions {
   display: flex;
   flex-wrap: wrap;
