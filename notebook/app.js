@@ -2,6 +2,12 @@
   "use strict";
 
   const Core = window.DEKIRUCore;
+  const APP_VERSION = "0.7.0";
+  const PROJECT_FORMAT = "DEKIRU Notebook Project";
+  const PROJECT_FORMAT_VERSION = 1;
+  const PROJECT_DB_NAME = "dekiru-notebook-projects";
+  const PROJECT_DB_VERSION = 1;
+  const CURRENT_PROJECT_KEY = "current";
   const defaultCoverColors = ["#e7f4e8", "#fff0d8", "#e3effb", "#f8e3ec", "#ece6f8"];
   const state = {
     items: [],
@@ -24,6 +30,14 @@
 
   const elements = {
     siteHeader: document.querySelector(".site-header"),
+    autosaveStatus: document.querySelector("#autosave-status"),
+    projectSaveButton: document.querySelector("#project-save-button"),
+    projectOpenButton: document.querySelector("#project-open-button"),
+    projectFileInput: document.querySelector("#project-file-input"),
+    resumeDialog: document.querySelector("#resume-dialog"),
+    resumeSummary: document.querySelector("#resume-summary"),
+    resumeButton: document.querySelector("#resume-button"),
+    startNewButton: document.querySelector("#start-new-button"),
     workflowAnnouncement: document.querySelector("#workflow-announcement"),
     workflowLinks: Array.from(document.querySelectorAll("[data-step-link]")),
     workflowPages: Array.from(document.querySelectorAll("[data-workflow-page]")),
@@ -95,10 +109,339 @@
     notebookMessage: document.querySelector("#notebook-message"),
   };
   let headerResizeObserver = null;
+  let projectDatabasePromise = null;
+  let persistenceQueue = Promise.resolve();
+  let autosaveTimer = null;
+  let autosaveSuspended = true;
+  let autosaveAvailable = "indexedDB" in window;
+  let pendingStoredProject = null;
+  let persistentStorageRequested = false;
 
   function updateStickyLayout() {
     const height = Math.ceil(elements.siteHeader.getBoundingClientRect().height);
     document.documentElement.style.setProperty("--site-header-height", `${height}px`);
+  }
+
+  function setAutosaveStatus(message, status = "saved") {
+    elements.autosaveStatus.textContent = message;
+    elements.autosaveStatus.dataset.state = status;
+  }
+
+  function savedAtLabel(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.valueOf())) return "保存日時不明";
+    return new Intl.DateTimeFormat("ja-JP", {
+      month: "numeric",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  }
+
+  function requestResult(request) {
+    return new Promise((resolve, reject) => {
+      request.addEventListener("success", () => resolve(request.result), { once: true });
+      request.addEventListener("error", () => reject(request.error || new Error("端末内の保存領域を開けませんでした。")), { once: true });
+    });
+  }
+
+  function transactionFinished(transaction) {
+    return new Promise((resolve, reject) => {
+      transaction.addEventListener("complete", resolve, { once: true });
+      transaction.addEventListener("abort", () => reject(transaction.error || new Error("端末内へ保存できませんでした。")), { once: true });
+      transaction.addEventListener("error", () => reject(transaction.error || new Error("端末内へ保存できませんでした。")), { once: true });
+    });
+  }
+
+  function openProjectDatabase() {
+    if (!autosaveAvailable) return Promise.reject(new Error("このブラウザは自動保存に対応していません。"));
+    if (projectDatabasePromise) return projectDatabasePromise;
+
+    projectDatabasePromise = new Promise((resolve, reject) => {
+      const request = window.indexedDB.open(PROJECT_DB_NAME, PROJECT_DB_VERSION);
+      request.addEventListener("upgradeneeded", () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains("project")) database.createObjectStore("project");
+        if (!database.objectStoreNames.contains("images")) database.createObjectStore("images", { keyPath: "selectedIndex" });
+      });
+      request.addEventListener("success", () => resolve(request.result), { once: true });
+      request.addEventListener("error", () => reject(request.error || new Error("端末内の保存領域を開けませんでした。")), { once: true });
+      request.addEventListener("blocked", () => reject(new Error("別の画面で保存領域が使用されています。開いているDEKIRUノートを閉じてください。")), { once: true });
+    }).catch((error) => {
+      projectDatabasePromise = null;
+      autosaveAvailable = false;
+      throw error;
+    });
+    return projectDatabasePromise;
+  }
+
+  function projectSnapshot() {
+    const coverAssignments = Object.fromEntries(
+      Object.entries(state.coverColorAssignments).map(([mode, assignments]) => [mode, [...assignments.entries()]]),
+    );
+    return {
+      format: PROJECT_FORMAT,
+      formatVersion: PROJECT_FORMAT_VERSION,
+      appVersion: APP_VERSION,
+      savedAt: new Date().toISOString(),
+      currentStep: workflowStepFromHash(),
+      nextSelectedIndex: state.nextSelectedIndex,
+      nextUnitId: state.nextUnitId,
+      items: state.items.map((item) => ({
+        selectedIndex: item.selectedIndex,
+        name: item.file.name,
+        type: item.file.type,
+        size: item.file.size,
+        lastModified: item.file.lastModified,
+      })),
+      units: state.units.map((unit) => ({ ...unit })),
+      problemMeta: [...state.problemMeta.entries()].map(([selectedIndex, meta]) => [selectedIndex, { ...meta }]),
+      settings: {
+        startNumber: elements.startNumber.value,
+        sortOrder: elements.sortOrder.value,
+        bookName: elements.bookName.value,
+        gradeName: elements.gradeName.value,
+        chapterName: elements.chapterName.value,
+        notebookFields: [...selectedNotebookFields()],
+        problemCsvLoaded: state.problemCsvLoaded,
+        coverColorMode: elements.coverColorMode.value,
+        coverColorDefaults: [...state.coverColorDefaults],
+        coverColorAssignments: coverAssignments,
+        coverTopLine: elements.coverTopLine.value,
+        coverMainTitle: elements.coverMainTitle.value,
+        coverName: elements.coverName.value,
+        coverFooterMode: elements.coverFooterMode.value,
+        coverRules: elements.coverRules.value,
+      },
+    };
+  }
+
+  function validateProject(project) {
+    if (!project || project.format !== PROJECT_FORMAT || !Number.isInteger(project.formatVersion)) {
+      throw new Error("DEKIRUノートの作業データではありません。");
+    }
+    if (project.formatVersion > PROJECT_FORMAT_VERSION) {
+      throw new Error("この作業データは新しいバージョンで作られています。DEKIRUノートを更新してください。");
+    }
+    if (!Array.isArray(project.items) || project.items.length === 0 || project.items.length > 5000) {
+      throw new Error("作業データ内の画像情報を確認してください。");
+    }
+    const ids = new Set();
+    for (const item of project.items) {
+      if (!Number.isInteger(item.selectedIndex) || item.selectedIndex < 0 || ids.has(item.selectedIndex) || !item.name) {
+        throw new Error("作業データ内の画像情報を確認してください。");
+      }
+      ids.add(item.selectedIndex);
+    }
+    return project;
+  }
+
+  function enqueuePersistence(task) {
+    const pending = persistenceQueue.then(task, task);
+    persistenceQueue = pending.catch((error) => {
+      console.error(error);
+      setAutosaveStatus("自動保存できません。作業データを保存してください", "error");
+    });
+    return pending;
+  }
+
+  async function loadStoredProject() {
+    const database = await openProjectDatabase();
+    const transaction = database.transaction(["project", "images"], "readonly");
+    const projectRequest = transaction.objectStore("project").get(CURRENT_PROJECT_KEY);
+    const imagesRequest = transaction.objectStore("images").getAll();
+    const [project, images] = await Promise.all([requestResult(projectRequest), requestResult(imagesRequest)]);
+    await transactionFinished(transaction);
+    return project ? { project: validateProject(project), images } : null;
+  }
+
+  async function saveCurrentProjectMetadata() {
+    if (autosaveSuspended || !autosaveAvailable || state.items.length === 0) return;
+    setAutosaveStatus("自動保存中…", "saving");
+    const snapshot = projectSnapshot();
+    const database = await openProjectDatabase();
+    const transaction = database.transaction("project", "readwrite");
+    transaction.objectStore("project").put(snapshot, CURRENT_PROJECT_KEY);
+    await transactionFinished(transaction);
+    setAutosaveStatus(`自動保存済み ${savedAtLabel(snapshot.savedAt)}`);
+  }
+
+  function scheduleAutosave(delay = 700) {
+    if (autosaveSuspended || !autosaveAvailable || state.items.length === 0) return;
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = window.setTimeout(() => {
+      enqueuePersistence(saveCurrentProjectMetadata).catch(() => {});
+    }, delay);
+  }
+
+  function persistAddedItems(items) {
+    if (!autosaveAvailable || items.length === 0) return;
+    setAutosaveStatus("画像を端末内へ保存中…", "saving");
+    enqueuePersistence(async () => {
+      const snapshot = projectSnapshot();
+      const database = await openProjectDatabase();
+      const transaction = database.transaction(["project", "images"], "readwrite");
+      transaction.objectStore("project").put(snapshot, CURRENT_PROJECT_KEY);
+      const imageStore = transaction.objectStore("images");
+      for (const item of items) imageStore.put({ selectedIndex: item.selectedIndex, file: item.file });
+      await transactionFinished(transaction);
+      setAutosaveStatus(`自動保存済み ${savedAtLabel(snapshot.savedAt)}`);
+    }).catch(() => {});
+  }
+
+  async function replaceStoredProject() {
+    if (!autosaveAvailable) return;
+    const snapshot = projectSnapshot();
+    const database = await openProjectDatabase();
+    const transaction = database.transaction(["project", "images"], "readwrite");
+    const projectStore = transaction.objectStore("project");
+    const imageStore = transaction.objectStore("images");
+    projectStore.put(snapshot, CURRENT_PROJECT_KEY);
+    imageStore.clear();
+    for (const item of state.items) imageStore.put({ selectedIndex: item.selectedIndex, file: item.file });
+    await transactionFinished(transaction);
+    setAutosaveStatus(`自動保存済み ${savedAtLabel(snapshot.savedAt)}`);
+  }
+
+  async function clearStoredProject() {
+    window.clearTimeout(autosaveTimer);
+    pendingStoredProject = null;
+    if (!autosaveAvailable) {
+      setAutosaveStatus("自動保存：作業なし");
+      return;
+    }
+    await enqueuePersistence(async () => {
+      const database = await openProjectDatabase();
+      const transaction = database.transaction(["project", "images"], "readwrite");
+      transaction.objectStore("project").clear();
+      transaction.objectStore("images").clear();
+      await transactionFinished(transaction);
+      setAutosaveStatus("自動保存：作業なし");
+    });
+  }
+
+  function requestPersistentStorage() {
+    if (persistentStorageRequested || !navigator.storage || typeof navigator.storage.persist !== "function") return;
+    persistentStorageRequested = true;
+    navigator.storage.persist().catch(() => {});
+  }
+
+  function fileFromStoredImage(item, storedValue) {
+    const blob = storedValue && (storedValue.file || storedValue);
+    if (!(blob instanceof Blob)) throw new Error(`「${item.name}」の画像データが見つかりません。`);
+    return new File([blob], item.name, {
+      type: item.type || blob.type || "application/octet-stream",
+      lastModified: Number(item.lastModified) || Date.now(),
+    });
+  }
+
+  function applyProjectSnapshot(project, storedImages) {
+    validateProject(project);
+    const imageLookup = storedImages instanceof Map
+      ? storedImages
+      : new Map(storedImages.map((record) => [record.selectedIndex, record]));
+    const restoredItems = project.items.map((item) => ({
+      selectedIndex: item.selectedIndex,
+      file: fileFromStoredImage(item, imageLookup.get(item.selectedIndex)),
+    }));
+    const settings = project.settings || {};
+
+    cleanObjectUrls();
+    state.items = restoredItems;
+    state.nextSelectedIndex = Math.max(
+      Number(project.nextSelectedIndex) || 0,
+      ...restoredItems.map((item) => item.selectedIndex + 1),
+    );
+    state.units = Array.isArray(project.units) ? project.units.map((unit) => ({ ...unit })) : [];
+    state.nextUnitId = Math.max(Number(project.nextUnitId) || 1, ...state.units.map((unit) => Number(unit.id) + 1 || 1));
+    state.problemMeta = new Map(Array.isArray(project.problemMeta) ? project.problemMeta : []);
+    state.notebookImageCache.clear();
+    state.problemCsvLoaded = Boolean(settings.problemCsvLoaded);
+    state.coverColorDefaults = Array.isArray(settings.coverColorDefaults) && settings.coverColorDefaults.length
+      ? settings.coverColorDefaults.map((color, index) => normalizeHex(color, defaultCoverColors[index % defaultCoverColors.length]))
+      : [...defaultCoverColors];
+    for (const mode of Object.keys(state.coverColorAssignments)) {
+      state.coverColorAssignments[mode].clear();
+      const entries = settings.coverColorAssignments && settings.coverColorAssignments[mode];
+      if (Array.isArray(entries)) {
+        for (const [key, color] of entries) state.coverColorAssignments[mode].set(String(key), normalizeHex(color));
+      }
+    }
+
+    elements.startNumber.value = String(settings.startNumber || "001");
+    if ([...elements.sortOrder.options].some((option) => option.value === settings.sortOrder)) {
+      elements.sortOrder.value = settings.sortOrder;
+    }
+    elements.bookName.value = String(settings.bookName || "");
+    elements.gradeName.value = String(settings.gradeName || "");
+    elements.chapterName.value = String(settings.chapterName || "");
+    const notebookFields = new Set(Array.isArray(settings.notebookFields) ? settings.notebookFields : []);
+    for (const input of elements.notebookFieldInputs) input.checked = notebookFields.has(input.dataset.notebookField);
+    if ([...elements.coverColorMode.options].some((option) => option.value === settings.coverColorMode)) {
+      elements.coverColorMode.value = settings.coverColorMode;
+    }
+    elements.coverTopLine.value = String(settings.coverTopLine || "");
+    elements.coverMainTitle.value = String(settings.coverMainTitle || "");
+    elements.coverName.value = String(settings.coverName || "");
+    if ([...elements.coverFooterMode.options].some((option) => option.value === settings.coverFooterMode)) {
+      elements.coverFooterMode.value = settings.coverFooterMode;
+    }
+    elements.coverRules.value = String(settings.coverRules || "");
+    elements.selectionMessage.textContent = `${restoredItems.length}枚の画像と作業内容を復元しました。`;
+    elements.resultMessage.textContent = "";
+    elements.csvImportMessage.classList.remove("error");
+    elements.csvImportMessage.textContent = state.problemCsvLoaded ? "記入済みCSVの内容も復元しました。" : "";
+    elements.notebookProgressWrap.hidden = true;
+    elements.progressWrap.hidden = true;
+
+    const step = Number(project.currentStep);
+    window.history.replaceState(null, "", `#step-${step >= 1 && step <= 6 ? step : 1}`);
+    renderNotebookInfoPreview();
+    showWorkflowStep();
+    render();
+  }
+
+  function closeResumeDialog() {
+    if (typeof elements.resumeDialog.close === "function" && elements.resumeDialog.open) {
+      elements.resumeDialog.close();
+    } else {
+      elements.resumeDialog.removeAttribute("open");
+    }
+  }
+
+  function showResumeDialog(stored) {
+    pendingStoredProject = stored;
+    const project = stored.project;
+    const bookName = String(project.settings && project.settings.bookName || "").trim() || "教材名未入力";
+    const step = Number(project.currentStep);
+    elements.resumeSummary.textContent = `${bookName}・画像${project.items.length}枚・工程${step >= 1 && step <= 6 ? step : 1}まで　最終保存：${savedAtLabel(project.savedAt)}`;
+    if (typeof elements.resumeDialog.showModal === "function") {
+      elements.resumeDialog.showModal();
+    } else {
+      elements.resumeDialog.setAttribute("open", "");
+    }
+  }
+
+  async function initializePersistence() {
+    if (!autosaveAvailable) {
+      autosaveSuspended = true;
+      setAutosaveStatus("自動保存非対応・作業データで保存", "error");
+      return;
+    }
+    try {
+      const stored = await loadStoredProject();
+      if (stored) {
+        setAutosaveStatus(`前回の保存あり ${savedAtLabel(stored.project.savedAt)}`);
+        showResumeDialog(stored);
+      } else {
+        autosaveSuspended = false;
+        setAutosaveStatus("自動保存：作業なし");
+      }
+    } catch (error) {
+      console.error(error);
+      autosaveSuspended = !autosaveAvailable;
+      setAutosaveStatus("自動保存できません。作業データをご利用ください", "error");
+    }
   }
 
   function workflowStepFromHash() {
@@ -126,7 +469,7 @@
     }
 
     const label = currentPage.dataset.pageLabel || `工程${step}`;
-    document.title = `${label}｜DEKIRUノート v0.6.2`;
+    document.title = `${label}｜DEKIRUノート v${APP_VERSION}`;
 
     if (announce) {
       elements.workflowAnnouncement.textContent = `工程${step}「${label}」を開きました。`;
@@ -1163,6 +1506,10 @@
     const items = sortedItems();
     const hasFiles = items.length > 0;
 
+    elements.projectSaveButton.disabled = !hasFiles || state.busy;
+    elements.projectOpenButton.disabled = state.busy;
+    elements.projectFileInput.disabled = state.busy;
+
     elements.fileSummary.hidden = !hasFiles;
     elements.clearButton.disabled = !hasFiles || state.busy;
     elements.exportButton.disabled = !hasFiles || !number.valid || state.busy;
@@ -1216,8 +1563,11 @@
     const accepted = files.filter(Core.isAcceptedImage);
     const rejected = files.length - accepted.length;
 
+    const addedItems = [];
     for (const file of accepted) {
-      state.items.push({ file, selectedIndex: state.nextSelectedIndex });
+      const item = { file, selectedIndex: state.nextSelectedIndex };
+      state.items.push(item);
+      addedItems.push(item);
       state.nextSelectedIndex += 1;
     }
 
@@ -1240,6 +1590,10 @@
     elements.csvImportMessage.textContent = "";
     elements.csvImportMessage.classList.remove("error");
     render();
+    if (addedItems.length > 0) {
+      requestPersistentStorage();
+      persistAddedItems(addedItems);
+    }
   }
 
   async function blobToPng(file) {
@@ -1295,6 +1649,119 @@
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function projectArchiveEntry(item) {
+    const extension = Core.extensionOf(item.file.name).replace(/[^a-z0-9]/gi, "") || "bin";
+    return `images/${String(item.selectedIndex).padStart(6, "0")}.${extension}`;
+  }
+
+  function projectFileName() {
+    const source = elements.bookName.value.trim() || `problems_${elements.startNumber.value.trim() || "001"}`;
+    const safeName = source.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/\s+/g, "_").slice(0, 48) || "project";
+    const now = new Date();
+    const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+    return `DEKIRU_${safeName}_${date}.dekiru`;
+  }
+
+  async function exportProjectFile() {
+    if (state.items.length === 0 || state.busy) {
+      setAutosaveStatus("画像を選ぶと作業データを保存できます", "error");
+      return;
+    }
+
+    state.busy = true;
+    setAutosaveStatus("作業データをまとめています…", "saving");
+    render();
+    try {
+      const snapshot = projectSnapshot();
+      const itemLookup = new Map(state.items.map((item) => [item.selectedIndex, item]));
+      const entries = [];
+      snapshot.items = snapshot.items.map((metadata) => {
+        const item = itemLookup.get(metadata.selectedIndex);
+        const archiveEntry = projectArchiveEntry(item);
+        return { ...metadata, archiveEntry };
+      });
+
+      for (const metadata of snapshot.items) {
+        const item = itemLookup.get(metadata.selectedIndex);
+        entries.push({
+          name: metadata.archiveEntry,
+          data: new Uint8Array(await item.file.arrayBuffer()),
+          date: new Date(item.file.lastModified || Date.now()),
+        });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      entries.unshift({
+        name: "project.json",
+        data: new TextEncoder().encode(JSON.stringify(snapshot, null, 2)),
+        date: new Date(snapshot.savedAt),
+      });
+      downloadBlob(Core.makeZip(entries), projectFileName());
+      setAutosaveStatus("作業データを端末へ保存しました");
+    } catch (error) {
+      console.error(error);
+      setAutosaveStatus(`作業データを保存できません：${error.message}`, "error");
+    } finally {
+      state.busy = false;
+      render();
+    }
+  }
+
+  async function importProjectFile(file) {
+    if (!file || state.busy) return;
+    if (state.items.length > 0 && !window.confirm("現在の作業内容を、選んだ作業データで置き換えますか？")) {
+      elements.projectFileInput.value = "";
+      return;
+    }
+
+    state.busy = true;
+    autosaveSuspended = true;
+    setAutosaveStatus("作業データを開いています…", "saving");
+    render();
+    try {
+      const archive = Core.readStoredZip(new Uint8Array(await file.arrayBuffer()));
+      const metadataBytes = archive.get("project.json");
+      if (!metadataBytes) throw new Error("作業内容を記録したファイルが見つかりません。");
+      const project = validateProject(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(metadataBytes)));
+      const restoredImages = new Map();
+      for (const item of project.items) {
+        if (!item.archiveEntry || !archive.has(item.archiveEntry)) {
+          throw new Error(`「${item.name}」の画像データが見つかりません。`);
+        }
+        const data = archive.get(item.archiveEntry);
+        const fileValue = new File([data], item.name, {
+          type: item.type || "application/octet-stream",
+          lastModified: Number(item.lastModified) || Date.now(),
+        });
+        restoredImages.set(item.selectedIndex, fileValue);
+      }
+
+      applyProjectSnapshot(project, restoredImages);
+      pendingStoredProject = null;
+      let storedLocally = false;
+      if (autosaveAvailable) {
+        try {
+          await enqueuePersistence(replaceStoredProject);
+          storedLocally = true;
+        } catch (error) {
+          console.error(error);
+          setAutosaveStatus("作業データは開きましたが、自動保存できません", "error");
+        }
+      } else {
+        setAutosaveStatus("作業データを開きました。終了前に再保存してください", "error");
+      }
+      if (storedLocally) setAutosaveStatus(`作業データを開きました・画像${state.items.length}枚`);
+      requestPersistentStorage();
+    } catch (error) {
+      console.error(error);
+      setAutosaveStatus(`作業データを開けません：${error.message}`, "error");
+    } finally {
+      autosaveSuspended = !autosaveAvailable;
+      state.busy = false;
+      elements.projectFileInput.value = "";
+      render();
+    }
   }
 
   async function exportZip() {
@@ -1545,6 +2012,7 @@
         if (records.length !== items.length) notes.push(`CSV ${records.length}問／画像 ${items.length}枚`);
         elements.csvImportMessage.textContent = `${matched}問を読み込みました。${notes.join("　")}`;
       }
+      scheduleAutosave(0);
     } catch (error) {
       console.error(error);
       elements.csvImportMessage.classList.add("error");
@@ -1553,6 +2021,51 @@
       elements.csvInput.value = "";
     }
   }
+
+  elements.projectSaveButton.addEventListener("click", exportProjectFile);
+  elements.projectOpenButton.addEventListener("click", () => elements.projectFileInput.click());
+  elements.projectFileInput.addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (file) importProjectFile(file);
+  });
+  elements.resumeDialog.addEventListener("cancel", (event) => event.preventDefault());
+  elements.resumeButton.addEventListener("click", async () => {
+    if (!pendingStoredProject) return;
+    elements.resumeButton.disabled = true;
+    elements.startNewButton.disabled = true;
+    try {
+      applyProjectSnapshot(pendingStoredProject.project, pendingStoredProject.images);
+      const savedAt = pendingStoredProject.project.savedAt;
+      pendingStoredProject = null;
+      autosaveSuspended = false;
+      closeResumeDialog();
+      setAutosaveStatus(`続きから再開・保存 ${savedAtLabel(savedAt)}`);
+      requestPersistentStorage();
+      scheduleAutosave(0);
+    } catch (error) {
+      console.error(error);
+      setAutosaveStatus(`前回の作業を開けません：${error.message}`, "error");
+    } finally {
+      elements.resumeButton.disabled = false;
+      elements.startNewButton.disabled = false;
+    }
+  });
+  elements.startNewButton.addEventListener("click", async () => {
+    elements.resumeButton.disabled = true;
+    elements.startNewButton.disabled = true;
+    try {
+      await clearStoredProject();
+    } catch (error) {
+      console.error(error);
+      setAutosaveStatus("前回の保存を消去できませんでした", "error");
+    } finally {
+      pendingStoredProject = null;
+      autosaveSuspended = !autosaveAvailable;
+      closeResumeDialog();
+      elements.resumeButton.disabled = false;
+      elements.startNewButton.disabled = false;
+    }
+  });
 
   elements.folderInput.addEventListener("change", (event) => addFiles(event.target.files));
   elements.filesInput.addEventListener("change", (event) => addFiles(event.target.files));
@@ -1571,6 +2084,7 @@
   elements.startNumber.addEventListener("input", render);
   elements.sortOrder.addEventListener("change", render);
   elements.clearButton.addEventListener("click", () => {
+    if (!window.confirm("選択した画像と端末内の自動保存を削除し、新しく始めますか？")) return;
     state.items = [];
     state.nextSelectedIndex = 0;
     state.units = [];
@@ -1599,6 +2113,7 @@
     elements.notebookProgressWrap.hidden = true;
     elements.progressWrap.hidden = true;
     render();
+    clearStoredProject().catch(() => {});
   });
   elements.exportButton.addEventListener("click", exportZip);
   elements.csvButton.addEventListener("click", exportCsv);
@@ -1659,6 +2174,7 @@
     const rows = elements.unitList.querySelectorAll(".unit-row");
     const newest = rows[rows.length - 1];
     if (newest) newest.querySelector('[data-field="start"]').focus();
+    scheduleAutosave();
   });
 
   elements.unitList.addEventListener("input", (event) => {
@@ -1681,6 +2197,7 @@
     state.units = state.units.filter((unit) => unit.id !== Number(row.dataset.unitId));
     elements.csvMessage.textContent = "";
     renderProblemInfo();
+    scheduleAutosave();
   });
 
   elements.problemTableBody.addEventListener("input", (event) => {
@@ -1723,8 +2240,23 @@
       elements.filesInput.click();
     }
   });
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches('input[type="file"]')) scheduleAutosave();
+  });
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches('input[type="file"]')) scheduleAutosave();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && !autosaveSuspended && state.items.length > 0) {
+      window.clearTimeout(autosaveTimer);
+      enqueuePersistence(saveCurrentProjectMetadata).catch(() => {});
+    }
+  });
   window.addEventListener("beforeunload", cleanObjectUrls);
-  window.addEventListener("hashchange", () => showWorkflowStep({ announce: true }));
+  window.addEventListener("hashchange", () => {
+    showWorkflowStep({ announce: true });
+    scheduleAutosave();
+  });
   window.addEventListener("resize", updateStickyLayout);
 
   if ("ResizeObserver" in window) {
@@ -1737,4 +2269,5 @@
   renderCoverColorControls();
   renderNotebookInfoPreview();
   render();
+  initializePersistence();
 })();

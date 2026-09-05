@@ -358,6 +358,51 @@
     return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
   }
 
+  function readStoredZip(source) {
+    const bytes = source instanceof Uint8Array ? source : new Uint8Array(source);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    const entries = new Map();
+    let offset = 0;
+
+    while (offset + 4 <= bytes.length) {
+      const signature = view.getUint32(offset, true);
+      if (signature === 0x02014b50 || signature === 0x06054b50) break;
+      if (signature !== 0x04034b50 || offset + 30 > bytes.length) {
+        throw new Error("DEKIRU作業データの形式を確認してください。");
+      }
+
+      const flags = view.getUint16(offset + 6, true);
+      const method = view.getUint16(offset + 8, true);
+      const expectedCrc = view.getUint32(offset + 14, true);
+      const compressedSize = view.getUint32(offset + 18, true);
+      const originalSize = view.getUint32(offset + 22, true);
+      const nameLength = view.getUint16(offset + 26, true);
+      const extraLength = view.getUint16(offset + 28, true);
+      if ((flags & 0x0001) !== 0 || (flags & 0x0008) !== 0 || method !== 0 || compressedSize !== originalSize) {
+        throw new Error("この作業データは現在のDEKIRUノートでは開けません。");
+      }
+
+      const nameStart = offset + 30;
+      const dataStart = nameStart + nameLength + extraLength;
+      const dataEnd = dataStart + compressedSize;
+      if (dataStart > bytes.length || dataEnd > bytes.length) {
+        throw new Error("DEKIRU作業データが途中で切れています。");
+      }
+
+      const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength));
+      if (!name || entries.has(name)) throw new Error("DEKIRU作業データ内のファイル名を確認してください。");
+      const data = bytes.slice(dataStart, dataEnd);
+      if (crc32(data) !== expectedCrc) throw new Error(`作業データ内の「${name}」が破損しています。`);
+      entries.set(name, data);
+      if (entries.size > 10000) throw new Error("作業データ内のファイル数が多すぎます。");
+      offset = dataEnd;
+    }
+
+    if (entries.size === 0) throw new Error("DEKIRU作業データの中身が見つかりません。");
+    return entries;
+  }
+
   function csvCell(value) {
     const text = String(value ?? "");
     if (/[",\r\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
@@ -428,6 +473,7 @@
     readBmp,
     crc32,
     makeZip,
+    readStoredZip,
     csvCell,
     makeCsv,
     parseCsv,

@@ -7,8 +7,8 @@
       name="description"
       content="問題画像のPNG変換、掲載情報を選べる入力用CSV、配色を選べる表紙と見開きページを作成できるDEKIRUノートです。"
     />
-    <title>DEKIRUノート v0.6.2｜見開き印刷レイアウト</title>
-    <link rel="stylesheet" href="styles.css?v=0.6.2" />
+    <title>DEKIRUノート v0.7.0｜見開き印刷レイアウト</title>
+    <link rel="stylesheet" href="styles.css?v=0.7.0" />
   </head>
   <body>
     <header class="site-header">
@@ -17,9 +17,17 @@
           <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
             <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
           </a>
-          <span class="version">v0.6.2</span>
+          <span class="version">v0.7.0</span>
         </div>
-        <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
+        <div class="header-side">
+          <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
+          <div class="project-toolbar" aria-label="作業データの保存と読み込み">
+            <span id="autosave-status" class="autosave-status" role="status" aria-live="polite">自動保存を準備中…</span>
+            <button id="project-save-button" class="header-action" type="button" disabled>作業データを保存</button>
+            <button id="project-open-button" class="header-action" type="button">作業データを開く</button>
+            <input id="project-file-input" class="visually-hidden" type="file" accept=".dekiru,application/zip" />
+          </div>
+        </div>
       </div>
     </header>
 
@@ -29,7 +37,7 @@
         <div class="workflow-menu-heading">
           <p class="eyebrow">WORK FLOW</p>
           <h2>作業フロー</h2>
-          <p>上から順番に進めます。途中の工程へ移動しても、選択内容は保持されます。</p>
+          <p>上から順番に進めます。作業内容はこの端末へ自動保存され、次回も続きから再開できます。</p>
         </div>
         <nav class="workflow-menu" aria-label="DEKIRUノートの工程">
           <ol>
@@ -213,7 +221,7 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="info-title">問題情報を作る・読み込む</h2>
-                <span class="new-badge">v0.6.2</span>
+                <span class="new-badge">v0.7.0</span>
               </div>
               <p>ノートに載せたい情報を選び、ExcelやGoogleスプレッドシートで入力できるひな形を作ります。</p>
             </div>
@@ -360,7 +368,7 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="cover-title-heading">進捗がひと目で分かる表紙を作る</h2>
-                <span class="new-badge">v0.6.2</span>
+                <span class="new-badge">v0.7.0</span>
               </div>
               <p>問題番号と単元を1ページにまとめ、CSVの実際の項目に合わせてグリッドの色を設定します。</p>
             </div>
@@ -517,12 +525,25 @@
       </div>
     </dialog>
 
+    <dialog id="resume-dialog" class="resume-dialog" aria-labelledby="resume-title">
+      <div class="resume-panel">
+        <span class="section-kicker">端末内に保存された作業</span>
+        <h2 id="resume-title">前回の続きから始めますか？</h2>
+        <p id="resume-summary" class="resume-summary"></p>
+        <p class="resume-note">画像と入力内容はこの端末内にだけ保存されています。</p>
+        <div class="resume-actions">
+          <button id="start-new-button" class="button button-secondary" type="button">新しく始める</button>
+          <button id="resume-button" class="button button-primary" type="button">続きから再開</button>
+        </div>
+      </div>
+    </dialog>
+
     <footer class="site-footer">
       <strong>DEKIRUノート</strong>
-      <span>画像と問題情報は保存・送信されず、ブラウザを閉じると選択内容は消えます。</span>
+      <span>画像と問題情報はこの端末内へ自動保存され、外部には送信されません。バックアップには「作業データを保存」をお使いください。</span>
     </footer>
 
-    <script src="core.js?v=0.6.2"></script>
-    <script src="app.js?v=0.6.2"></script>
+    <script src="core.js?v=0.7.0"></script>
+    <script src="app.js?v=0.7.0"></script>
   </body>
 </html>
