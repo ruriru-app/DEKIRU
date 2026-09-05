@@ -2,7 +2,7 @@
   "use strict";
 
   const Core = window.DEKIRUCore;
-  const APP_VERSION = "0.7.0";
+  const APP_VERSION = "0.7.1";
   const PROJECT_FORMAT = "DEKIRU Notebook Project";
   const PROJECT_FORMAT_VERSION = 1;
   const PROJECT_DB_NAME = "dekiru-notebook-projects";
@@ -21,6 +21,7 @@
     problemCsvLoaded: false,
     coverColorDefaults: [...defaultCoverColors],
     coverColorAssignments: {
+      none: new Map(),
       grade: new Map(),
       difficulty: new Map(),
       category: new Map(),
@@ -380,6 +381,7 @@
     if ([...elements.coverColorMode.options].some((option) => option.value === settings.coverColorMode)) {
       elements.coverColorMode.value = settings.coverColorMode;
     }
+    if (!state.problemCsvLoaded && notebookFields.size === 0) elements.coverColorMode.value = "none";
     elements.coverTopLine.value = String(settings.coverTopLine || "");
     elements.coverMainTitle.value = String(settings.coverMainTitle || "");
     elements.coverName.value = String(settings.coverName || "");
@@ -678,7 +680,13 @@
       selected.has("allowed") ? "<span>許容 5:00</span>" : "",
       selected.has("difficulty") ? '<span class="difficulty">★★★</span>' : "",
     ].filter(Boolean).join("");
-    const title = selected.has("title") ? "方程式を解こう" : "問題 001";
+    const title = selected.has("title") ? "方程式を解こう" : "";
+    const titleBlock = title || detailParts.length
+      ? `<div class="info-preview-title">
+          ${title ? `<strong>${title}</strong>` : ""}
+          ${detailParts.length ? `<small>${detailParts.join("・")}</small>` : ""}
+        </div>`
+      : "";
     const hint = selected.has("hint")
       ? '<div class="info-preview-hint"><strong>ヒント</strong><span>移項した項の符号に注意</span></div>'
       : "";
@@ -690,10 +698,7 @@
     elements.notebookInfoPreview.innerHTML = `
       <div class="info-preview-header">
         <span class="info-preview-number">001</span>
-        <div class="info-preview-title">
-          <strong>${title}</strong>
-          ${detailParts.length ? `<small>${detailParts.join("・")}</small>` : ""}
-        </div>
+        ${titleBlock}
         ${chips ? `<div class="info-preview-chips">${chips}</div>` : ""}
       </div>
       <div class="info-preview-record-grid" aria-label="8回分の解き直し記録欄">
@@ -714,7 +719,7 @@
       .map((field) => field.label);
     elements.csvTemplateDescription.textContent = labels.length
       ? `${labels.join("・")}を入力できる表を作ります。表紙の色分けに使える項目も含み、Excel・Googleスプレッドシートで開けます。`
-      : "問題番号・画像名・教材情報と、表紙の色分けに使える項目を含む基本表を作ります。";
+      : "問題番号だけで作る場合、CSVのダウンロードと読み込みは不要です。必要なときだけ使えます。";
   }
 
   function normalizeHex(value, fallback = "#f7f8f8") {
@@ -752,6 +757,7 @@
   }
 
   function coverValueForProblem(problem, mode = elements.coverColorMode.value) {
+    if (mode === "none") return "色分けなし";
     const values = {
       grade: problem.grade,
       difficulty: problem.difficulty,
@@ -762,6 +768,7 @@
   }
 
   function coverValueFromRecord(record, mode = elements.coverColorMode.value) {
+    if (mode === "none") return "色分けなし";
     const headers = {
       grade: "学年",
       difficulty: "難易度",
@@ -772,6 +779,7 @@
   }
 
   function actualCoverValues(mode = elements.coverColorMode.value) {
+    if (mode === "none") return [];
     const values = [];
     for (const item of sortedItems()) {
       const meta = metaFor(item);
@@ -791,6 +799,7 @@
   }
 
   function ensureCoverColorAssignments(mode = elements.coverColorMode.value) {
+    if (mode === "none") return;
     const assignments = coverAssignmentMap(mode);
     actualCoverValues(mode).forEach((value, index) => {
       if (!assignments.has(value)) {
@@ -807,6 +816,7 @@
   }
 
   function activeColorDefinitions(mode = elements.coverColorMode.value) {
+    if (mode === "none") return [];
     ensureCoverColorAssignments(mode);
     const assignments = coverAssignmentMap(mode);
     return actualCoverValues(mode).map((value) => ({
@@ -824,6 +834,7 @@
   }
 
   function coverColorForProblem(problem, mode = elements.coverColorMode.value) {
+    if (mode === "none") return "#ffffff";
     ensureCoverColorAssignments(mode);
     return coverAssignmentMap(mode).get(coverValueForProblem(problem, mode)) || "#f7f8f8";
   }
@@ -834,8 +845,8 @@
   }
 
   function updateCoverColorViews() {
-    if (!state.problemCsvLoaded) {
-      elements.coverColorPreview.innerHTML = "";
+    if (elements.coverColorMode.value === "none") {
+      elements.coverColorPreview.innerHTML = '<span class="color-empty">すべてのマスを同じ色で表示します。</span>';
       elements.coverColorLegend.innerHTML = "";
       return;
     }
@@ -848,19 +859,20 @@
   function renderCoverColorControls() {
     const mode = elements.coverColorMode.value;
     elements.colorNumberHeading.hidden = mode !== "custom";
-    if (!state.problemCsvLoaded) {
-      elements.coverColorHelp.textContent = "";
+    if (mode === "none") {
+      elements.coverColorHelp.textContent = "色分けを使わない場合、記入済みCSVの読み込みは必要ありません。";
       elements.coverColorAssignments.innerHTML = "";
       updateCoverColorViews();
       return;
     }
+    const source = state.problemCsvLoaded ? "CSVに記載された" : "④で入力されている";
     elements.coverColorHelp.textContent = mode === "grade"
-      ? "CSVに記載された学年ごとに、表紙で使う色を選んでください。"
+      ? `${source}学年ごとに、表紙で使う色を選んでください。`
       : mode === "difficulty"
-        ? "CSVに記載された難易度ごとに、表紙で使う色を選んでください。"
+        ? `${source}難易度ごとに、表紙で使う色を選んでください。`
         : mode === "category"
-          ? "CSVに記載された分類ごとに、表紙で使う色を選んでください。同じ色を複数の分類へ設定できます。"
-          : "CSVに記載された色番号ごとに、表紙で使う色を選んでください。";
+          ? `${source}分類ごとに、表紙で使う色を選んでください。同じ色を複数の分類へ設定できます。`
+          : `${source}色番号ごとに、表紙で使う色を選んでください。`;
 
     const definitions = activeColorDefinitions(mode);
     elements.coverColorAssignments.innerHTML = definitions.length
@@ -937,16 +949,14 @@
 
   function renderCoverBuilder() {
     const data = coverData();
-    const ready = data.valid && state.problemCsvLoaded;
+    const ready = data.valid;
     elements.coverLocked.hidden = ready;
     elements.coverContent.hidden = !ready;
     elements.coverPreviewButton.disabled = !ready;
     elements.coverDownloadButton.disabled = !ready;
     if (!ready) {
       elements.coverRange.textContent = "—";
-      elements.coverLayoutNote.textContent = state.problemCsvLoaded
-        ? "問題情報と単元区切りを確認してください。"
-        : "④で記入済みCSVを読み込むと表紙の構成が表示されます。";
+      elements.coverLayoutNote.textContent = "①の画像、②の開始番号、④の単元区切りを確認してください。CSVの読み込みは必須ではありません。";
       return;
     }
 
@@ -983,6 +993,8 @@
       const tone = toneForColor(color);
       return `<span style="background:${tone.background};border-color:${tone.border};color:${tone.ink}">${escapeHtml(label)}</span>`;
     }).join("");
+    const coverLegendMarkup = coverLegend ? `<div class="color-legend">${coverLegend}</div>` : "";
+    const colorModeLabel = { grade: "学年別", difficulty: "難易度別", category: "分類別", custom: "指定色" }[elements.coverColorMode.value] || "";
 
     const unitMarkup = data.groups.map((group) => {
       const cells = group.problems.map((problem) => `
@@ -995,7 +1007,7 @@
         <section class="unit" style="--unit-rows:${group.rows}; flex:${group.rows} 1 0">
           <div class="unit-heading">
             <strong>${escapeHtml(group.unit)}</strong>
-            <span class="unit-color-mode">${{ grade: "学年別", difficulty: "難易度別", category: "分類別", custom: "指定色" }[elements.coverColorMode.value]}</span>
+            ${colorModeLabel ? `<span class="unit-color-mode">${colorModeLabel}</span>` : ""}
           </div>
           <div class="progress-grid" style="grid-template-columns:repeat(${data.columns}, minmax(0, 1fr)); grid-template-rows:repeat(${group.rows}, minmax(0, 1fr))">
             ${cells}
@@ -1077,7 +1089,7 @@
         <p class="top-line">${escapeHtml(topLine)}</p>
         <h1>${escapeHtml(mainTitle)}</h1>
         <p class="catchcopy">できた！を、ひと目で。</p>
-        <div class="color-legend">${coverLegend}</div>
+        ${coverLegendMarkup}
       </header>
       <div class="unit-list">${unitMarkup}</div>
       ${footerMarkup}
@@ -1217,7 +1229,7 @@
 
   function notebookHeaderMarkup(problem, compact = false) {
     const selected = selectedNotebookFields();
-    const title = selected.has("title") && problem.title ? problem.title : `問題 ${problem.label}`;
+    const title = selected.has("title") && problem.title ? problem.title : "";
     const details = [
       selected.has("unit") ? problem.unit : "",
       selected.has("grade") ? problem.grade : "",
@@ -1228,8 +1240,11 @@
       selected.has("allowed") && problem.allowed ? `<span>許容 ${escapeHtml(problem.allowed)}</span>` : "",
       selected.has("difficulty") && difficultyLabel(problem.difficulty) ? `<span class="difficulty">${difficultyLabel(problem.difficulty)}</span>` : "",
     ].filter(Boolean).join("");
+    const titleBlock = title || details
+      ? `<div>${title ? `<strong>${escapeHtml(title)}</strong>` : ""}${details ? `<small>${escapeHtml(details)}</small>` : ""}</div>`
+      : "";
     return `<header class="page-header ${compact ? "compact" : ""}">
-      <div class="page-title"><span class="number ${selected.has("category") ? notebookLevelClass(problem.category) : "level-neutral"}">${escapeHtml(problem.label)}</span><div><strong>${escapeHtml(title)}</strong>${details ? `<small>${escapeHtml(details)}</small>` : ""}</div></div>
+      <div class="page-title"><span class="number ${selected.has("category") ? notebookLevelClass(problem.category) : "level-neutral"}">${escapeHtml(problem.label)}</span>${titleBlock}</div>
       ${timeChips ? `<div class="time-chips">${timeChips}</div>` : ""}
     </header>`;
   }
@@ -1412,14 +1427,17 @@
     const number = startNumberInfo();
     const items = sortedItems();
     const hasFiles = items.length > 0;
+    const simpleMode = selectedNotebookFields().size === 0;
     ensureInitialUnit(number, hasFiles);
 
-    elements.csvButton.disabled = !hasFiles;
+    elements.csvButton.disabled = !hasFiles || state.busy;
     elements.csvInput.disabled = !hasFiles;
     elements.csvImportLabel.classList.toggle("is-disabled", !hasFiles);
     elements.csvImportLabel.setAttribute("aria-disabled", String(!hasFiles));
     elements.csvRequirement.textContent = hasFiles
-      ? `${items.length}枚分の入力用CSVを保存・読み込みできます。`
+      ? simpleMode
+        ? "問題番号だけで作る場合は、CSVを使わずに⑤へ進めます。"
+        : `${items.length}枚分の入力用CSVをダウンロード・読み込みできます。`
       : "入力用CSVは、①で追加した画像の枚数に合わせて作られます。解き直しページの掲載イメージは、画像を追加する前でも確認できます。";
     if (!hasFiles) {
       elements.unitList.innerHTML = "";
@@ -1437,7 +1455,19 @@
       : [...state.units].sort((a, b) => Number(a.start) - Number(b.start));
     elements.unitError.textContent = result.error;
     elements.addUnitButton.disabled = state.busy || !number.valid || state.units.length >= items.length;
-    elements.csvButton.disabled = state.busy || !number.valid || !result.valid;
+    elements.csvButton.disabled = state.busy || !number.valid;
+    elements.csvButton.title = state.busy
+      ? "ほかの処理が終わるまでお待ちください。"
+      : number.valid
+        ? ""
+        : "②で開始番号を確認してください。";
+    elements.csvRequirement.textContent = !number.valid
+      ? "②で開始番号を確認すると、入力用CSVをダウンロードできます。"
+      : simpleMode
+        ? "問題番号だけで作る場合は、CSVを使わずに⑤へ進めます。"
+        : result.valid
+          ? `${items.length}枚分の入力用CSVをダウンロード・読み込みできます。`
+          : `${items.length}枚分の入力用CSVをダウンロードできます。単元区切りは未確定のため、単元はCSVへ入力してください。`;
 
     const endLookup = new Map(result.ranges.map((unit) => [unit.id, unit.end]));
     elements.unitList.innerHTML = displayUnits.map((unit) => `
@@ -1810,8 +1840,8 @@
     const number = startNumberInfo();
     const items = sortedItems();
     const result = unitRanges(number, items.length);
-    if (!number.valid || items.length === 0 || !result.valid) {
-      elements.csvMessage.textContent = "開始番号と単元区切りを確認してください。";
+    if (!number.valid || items.length === 0) {
+      elements.csvMessage.textContent = "画像と開始番号を確認してください。";
       return;
     }
 
@@ -1837,7 +1867,7 @@
       ...settingHeaders,
     ];
     const modeLabel = state.problemCsvLoaded
-      ? { grade: "学年", difficulty: "難易度", category: "分類", custom: "色番号" }[elements.coverColorMode.value]
+      ? { none: "なし", grade: "学年", difficulty: "難易度", category: "分類", custom: "色番号" }[elements.coverColorMode.value]
       : "";
     const fieldLabel = notebookFieldDefinitions
       .filter((field) => selected.has(field.id))
@@ -1853,7 +1883,7 @@
         "元画像": meta.sourceName || item.file.name,
         "教材名": elements.bookName.value.trim(),
         "章": elements.chapterName.value.trim(),
-        "単元": unitForNumber(problemNumber, result.ranges),
+        "単元": result.valid ? unitForNumber(problemNumber, result.ranges) : "",
         "学年": meta.grade || elements.gradeName.value.trim(),
         "分類": meta.category,
         "タイトル": meta.title,
@@ -1878,7 +1908,7 @@
     const last = Core.outputName(number.raw, items.length - 1).replace(".png", "");
     const csv = Core.makeCsv(headers, rows);
     downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `DEKIRU_problem_info_${first}-${last}.csv`);
-    elements.csvMessage.textContent = `${first}～${last}の入力用CSVを保存しました。入力後、このページの「記入済みCSVを選ぶ」から読み込んでください。`;
+    elements.csvMessage.textContent = `${first}～${last}の入力用CSVをダウンロードしました。${result.valid ? "" : "単元区切りが未確定のため、「単元」列はCSVへ入力してください。"}入力後、このページの「記入済みCSVを選ぶ」から読み込んでください。`;
   }
 
   function rowObjects(csvRows) {
@@ -1920,8 +1950,8 @@
           input.checked = Boolean(definition && labels.has(definition.label));
         }
       }
-      const importedMode = { "学年": "grade", "難易度": "difficulty", "分類": "category", "色番号": "custom" }[firstRecord["表紙色分け"]];
-      elements.coverColorMode.value = importedMode || "grade";
+      const importedMode = { "なし": "none", "色分けなし": "none", "学年": "grade", "難易度": "difficulty", "分類": "category", "色番号": "custom" }[firstRecord["表紙色分け"]];
+      elements.coverColorMode.value = importedMode || elements.coverColorMode.value || "none";
       const legacyColors = defaultCoverColors.map((fallback, index) => {
         const importedColor = firstRecord[`色${index + 1}`];
         return /^#[0-9a-f]{6}$/i.test(importedColor || "") ? normalizeHex(importedColor) : fallback;
@@ -2118,8 +2148,11 @@
   elements.exportButton.addEventListener("click", exportZip);
   elements.csvButton.addEventListener("click", exportCsv);
   elements.notebookFieldOptions.addEventListener("change", () => {
+    if (!state.problemCsvLoaded && selectedNotebookFields().size === 0) elements.coverColorMode.value = "none";
     renderNotebookInfoPreview();
     renderNotebookBuilder();
+    renderCoverColorControls();
+    renderCoverBuilder();
     elements.csvMessage.textContent = "";
   });
   elements.coverColorMode.addEventListener("change", () => {

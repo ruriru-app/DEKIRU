@@ -7,8 +7,8 @@
       name="description"
       content="問題画像のPNG変換、掲載情報を選べる入力用CSV、配色を選べる表紙と見開きページを作成できるDEKIRUノートです。"
     />
-    <title>DEKIRUノート v0.7.0｜見開き印刷レイアウト</title>
-    <link rel="stylesheet" href="styles.css?v=0.7.0" />
+    <title>DEKIRUノート v0.7.1｜見開き印刷レイアウト</title>
+    <link rel="stylesheet" href="styles.css?v=0.7.1" />
   </head>
   <body>
     <header class="site-header">
@@ -17,7 +17,7 @@
           <a class="brand" href="#step-1" aria-label="DEKIRUノート 最初の工程へ">
             <span class="brand-main">DEKIRU</span><span class="brand-sub">ノート</span>
           </a>
-          <span class="version">v0.7.0</span>
+          <span class="version">v0.7.1</span>
         </div>
         <div class="header-side">
           <p class="site-description">問題の画像を使って、進捗が確認できる表紙と見開きの解き直しノートがつくれる家庭学習用ツールです。</p>
@@ -221,7 +221,7 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="info-title">問題情報を作る・読み込む</h2>
-                <span class="new-badge">v0.7.0</span>
+                <span class="new-badge">v0.7.1</span>
               </div>
               <p>ノートに載せたい情報を選び、ExcelやGoogleスプレッドシートで入力できるひな形を作ります。</p>
             </div>
@@ -262,10 +262,10 @@
             <div class="csv-export">
               <div>
                 <span class="flow-number">1</span>
-                <strong>入力用CSVを保存</strong>
+                <strong>入力用CSVをダウンロード</strong>
                 <span id="csv-template-description">チェックした項目を入力できる表を作ります。Excel・Googleスプレッドシートで開けます。</span>
               </div>
-              <button id="csv-button" class="button button-primary" type="button">入力用CSVを保存</button>
+              <button id="csv-button" class="button button-primary" type="button">入力用CSVをダウンロード</button>
             </div>
 
             <div class="csv-import">
@@ -368,29 +368,30 @@
             <div>
               <div class="title-with-badge">
                 <h2 id="cover-title-heading">進捗がひと目で分かる表紙を作る</h2>
-                <span class="new-badge">v0.7.0</span>
+                <span class="new-badge">v0.7.1</span>
               </div>
-              <p>問題番号と単元を1ページにまとめ、CSVの実際の項目に合わせてグリッドの色を設定します。</p>
+              <p>問題番号と単元を1ページにまとめます。色分けしない表紙は、CSVを読み込まなくても作れます。</p>
             </div>
           </div>
         </div>
 
         <div id="cover-locked" class="info-locked">
-          <strong>④で記入済みCSVを読み込んでください</strong>
-          <span>CSVの教材情報と実際の項目を使って、表紙の文字と色を設定します。</span>
+          <strong>表紙を作る準備がまだ整っていません</strong>
+          <span>①の画像、②の開始番号、④の単元区切りを確認してください。CSVの読み込みは必須ではありません。</span>
         </div>
 
         <div id="cover-content" hidden>
           <section class="cover-color-editor" aria-labelledby="cover-color-title">
             <div class="subsection-heading cover-color-heading">
               <div>
-                <span class="section-kicker">CSVの内容から設定</span>
+                <span class="section-kicker">必要な場合だけ</span>
                 <h3 id="cover-color-title">表紙のグリッドの色</h3>
-                <p>CSVに実際に入力された項目ごとに、表紙で使う色を選べます。</p>
+                <p>色分けしない表紙、または入力済みの項目ごとに色を分ける表紙を選べます。</p>
               </div>
               <label class="compact-field">
                 <span>色の付け方</span>
                 <select id="cover-color-mode">
+                  <option value="none">色分けしない</option>
                   <option value="grade">学年ごとに色分け</option>
                   <option value="difficulty">難易度ごとに色分け</option>
                   <option value="category">分類ごとに色分け</option>
@@ -437,7 +438,7 @@
           <div class="cover-summary" aria-live="polite">
             <div>
               <strong id="cover-range">—</strong>
-              <span id="cover-layout-note">問題情報を読み込むと表紙の構成が表示されます。</span>
+              <span id="cover-layout-note">画像と開始番号を確認すると表紙の構成が表示されます。</span>
             </div>
             <div id="cover-color-legend" class="cover-grade-legend" aria-label="表紙に使用する色">
             </div>
@@ -543,7 +544,7 @@
       <span>画像と問題情報はこの端末内へ自動保存され、外部には送信されません。バックアップには「作業データを保存」をお使いください。</span>
     </footer>
 
-    <script src="core.js?v=0.7.0"></script>
-    <script src="app.js?v=0.7.0"></script>
+    <script src="core.js?v=0.7.1"></script>
+    <script src="app.js?v=0.7.1"></script>
   </body>
 </html>

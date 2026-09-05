@@ -1008,6 +1008,11 @@ select:focus-visible {
   background: linear-gradient(135deg, #e7f3ee, #f7fbf9);
 }
 
+.sheet-flow .button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .flow-number {
   display: grid !important;
   width: 25px;
