@@ -2,7 +2,7 @@
   "use strict";
 
   const Core = window.DEKIRUCore;
-  const APP_VERSION = "0.8.0";
+  const APP_VERSION = "0.8.1";
   const PROJECT_FORMAT = "DEKIRU Notebook Project";
   const PROJECT_FORMAT_VERSION = 1;
   const PROJECT_DB_NAME = "dekiru-notebook-projects";
