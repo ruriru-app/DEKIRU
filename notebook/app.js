@@ -2,7 +2,7 @@
   "use strict";
 
   const Core = window.DEKIRUCore;
-  const APP_VERSION = "0.7.2";
+  const APP_VERSION = "0.7.3";
   const PROJECT_FORMAT = "DEKIRU Notebook Project";
   const PROJECT_FORMAT_VERSION = 1;
   const PROJECT_DB_NAME = "dekiru-notebook-projects";
@@ -104,6 +104,7 @@
     notebookLayoutNote: document.querySelector("#notebook-layout-note"),
     notebookIncludeCover: document.querySelector("#notebook-include-cover"),
     notebookPreviewButton: document.querySelector("#notebook-preview-button"),
+    notebookOpenReadyButton: document.querySelector("#notebook-open-ready-button"),
     notebookDownloadButton: document.querySelector("#notebook-download-button"),
     notebookProgressWrap: document.querySelector("#notebook-progress-wrap"),
     notebookProgressBar: document.querySelector("#notebook-progress-bar"),
@@ -114,6 +115,7 @@
   let projectDatabasePromise = null;
   let persistenceQueue = Promise.resolve();
   let autosaveTimer = null;
+  let pendingNotebookPreviewUrl = null;
   let autosaveSuspended = true;
   let autosaveAvailable = "indexedDB" in window;
   let pendingStoredProject = null;
@@ -495,6 +497,7 @@
     closeImagePreview();
     for (const url of state.objectUrls) URL.revokeObjectURL(url);
     state.objectUrls = [];
+    clearPendingNotebookPreview();
   }
 
   function openImagePreview(button) {
@@ -1454,36 +1457,26 @@
     return `DEKIRU_notebook_${first}-${last}.html`;
   }
 
-  function showNotebookPreparingPage(previewWindow) {
-    const target = elements.notebookIncludeCover.checked ? "表紙と解き直しページ" : "解き直しページ";
-    previewWindow.document.open();
-    previewWindow.document.write(`<!doctype html>
-      <html lang="ja"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>DEKIRUノートを作成中</title>
-      <style>
-        *{box-sizing:border-box}body{display:grid;min-height:100vh;margin:0;place-items:center;color:#294d44;background:#edf3f0;font-family:"Yu Gothic","Hiragino Kaku Gothic ProN",sans-serif}
-        main{width:min(520px,calc(100% - 40px));padding:42px 32px;border:1px solid #c9ddd5;border-radius:22px;background:white;box-shadow:0 18px 50px rgba(34,73,63,.14);text-align:center}
-        .mark{display:grid;width:54px;height:54px;margin:0 auto 20px;place-items:center;border-radius:50%;color:white;background:#2e6d5f;font-weight:900;animation:pulse 1.25s ease-in-out infinite}
-        h1{margin:0;font-size:1.35rem}p{margin:12px 0 0;color:#64756f;font-size:.92rem;line-height:1.75}@keyframes pulse{50%{transform:scale(.92);opacity:.65}}
-      </style></head><body><main><div class="mark">作成中</div><h1>${target}を準備しています</h1><p>画像を読み込み、印刷用のページにまとめています。<br />このタブはそのままでお待ちください。</p></main></body></html>`);
-    previewWindow.document.close();
+  function clearPendingNotebookPreview() {
+    if (pendingNotebookPreviewUrl) URL.revokeObjectURL(pendingNotebookPreviewUrl);
+    pendingNotebookPreviewUrl = null;
+    elements.notebookOpenReadyButton.hidden = true;
   }
 
-  function showNotebookPreviewError(previewWindow, message) {
-    if (!previewWindow || previewWindow.closed) return;
-    previewWindow.document.title = "DEKIRUノートを作成できませんでした";
-    previewWindow.document.body.innerHTML = `<main><div class="mark">!</div><h1>作成できませんでした</h1><p>${escapeHtml(message)}</p></main>`;
+  function openPreparedNotebook() {
+    if (!pendingNotebookPreviewUrl) return false;
+    const url = pendingNotebookPreviewUrl;
+    const opened = window.open(url, "_blank");
+    if (!opened) return false;
+    pendingNotebookPreviewUrl = null;
+    elements.notebookOpenReadyButton.hidden = true;
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
+    return true;
   }
 
   async function generateNotebook(mode) {
     if (state.busy) return;
-    const previewWindow = mode === "preview" ? window.open("", "_blank") : null;
-    if (mode === "preview" && !previewWindow) {
-      elements.notebookMessage.classList.add("error");
-      elements.notebookMessage.textContent = "新しいタブを開けませんでした。ポップアップ設定を確認してください。";
-      return;
-    }
-    if (previewWindow) showNotebookPreparingPage(previewWindow);
+    if (mode === "preview") clearPendingNotebookPreview();
 
     state.busy = true;
     elements.notebookMessage.classList.remove("error");
@@ -1495,10 +1488,13 @@
       const html = await buildNotebookHtml();
       const blob = new Blob([html], { type: "text/html;charset=utf-8" });
       if (mode === "preview") {
-        const url = URL.createObjectURL(blob);
-        previewWindow.location.href = url;
-        setTimeout(() => URL.revokeObjectURL(url), 300000);
-        elements.notebookMessage.textContent = "解き直しノートを新しいタブで開きました。";
+        pendingNotebookPreviewUrl = URL.createObjectURL(blob);
+        if (openPreparedNotebook()) {
+          elements.notebookMessage.textContent = "完成した解き直しノートを新しいタブで開きました。";
+        } else {
+          elements.notebookOpenReadyButton.hidden = false;
+          elements.notebookMessage.textContent = "解き直しノートが完成しました。「完成したノートを開く」を押してください。";
+        }
       } else {
         downloadBlob(blob, safeNotebookFileName());
         elements.notebookMessage.textContent = "解き直しノートHTMLを保存しました。";
@@ -1506,7 +1502,7 @@
       updateNotebookProgress(notebookData().problems.length, notebookData().problems.length, "全ページの準備ができました。");
     } catch (error) {
       console.error(error);
-      showNotebookPreviewError(previewWindow, error.message);
+      clearPendingNotebookPreview();
       elements.notebookMessage.classList.add("error");
       elements.notebookMessage.textContent = `作成できませんでした：${error.message}`;
     } finally {
@@ -2250,6 +2246,7 @@
     elements.notebookIncludeCover.checked = true;
     elements.coverMessage.textContent = "";
     elements.notebookMessage.textContent = "";
+    clearPendingNotebookPreview();
     elements.notebookProgressWrap.hidden = true;
     elements.progressWrap.hidden = true;
     render();
@@ -2290,6 +2287,15 @@
   elements.coverPreviewButton.addEventListener("click", openCoverPreview);
   elements.coverDownloadButton.addEventListener("click", downloadCoverHtml);
   elements.notebookPreviewButton.addEventListener("click", () => generateNotebook("preview"));
+  elements.notebookOpenReadyButton.addEventListener("click", () => {
+    if (openPreparedNotebook()) {
+      elements.notebookMessage.classList.remove("error");
+      elements.notebookMessage.textContent = "完成した解き直しノートを新しいタブで開きました。";
+    } else {
+      elements.notebookMessage.classList.add("error");
+      elements.notebookMessage.textContent = "新しいタブを開けませんでした。ブラウザのポップアップ設定を確認してください。";
+    }
+  });
   elements.notebookDownloadButton.addEventListener("click", () => generateNotebook("download"));
   elements.notebookIncludeCover.addEventListener("change", renderNotebookBuilder);
   elements.coverFooterMode.addEventListener("change", renderCoverBuilder);
