@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Created with Linearity Curve (http://linearity.io/curve) -->
+<svg height="1024.0px" stroke-miterlimit="10" style="fill-rule:nonzero;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;" version="1.1" viewBox="0 0 1024 1024" width="1024.0px" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<defs>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="840.013" id="Filter" width="839.151" x="45.0609" y="46.4953">
+<feGaussianBlur in="SourceGraphic" result="Blur" stdDeviation="18.0026"/>
+</filter>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="801.151" id="Filter_2" width="793.804" x="59.0581" y="65.4718">
+<feGaussianBlur in="SourceGraphic" result="Blur" stdDeviation="0.223106"/>
+</filter>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="198.044" id="Filter_3" width="189.411" x="537.08" y="760.609">
+<feGaussianBlur in="SourceGraphic" result="Blur" stdDeviation="0.226051"/>
+</filter>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="86.7421" id="Filter_4" width="81.9072" x="536.068" y="873.893">
+<feGaussianBlur in="SourceGraphic" result="Blur" stdDeviation="0.226051"/>
+</filter>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="141.742" id="Filter_5" width="152.586" x="815.741" y="442.055">
+<feGaussianBlur in="SourceGraphic" result="Blur" stdDeviation="0.225343"/>
+</filter>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="357.517" id="Filter_6" width="330.871" x="593.623" y="508.066">
+<feGaussianBlur in="SourceGraphic" result="Blur" stdDeviation="0.226051"/>
+</filter>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="131.578" id="Filter_7" width="153.729" x="792.998" y="479.917">
+<feGaussianBlur in="SourceGraphic" result="Blur" stdDeviation="0.226051"/>
+</filter>
+</defs>
+<g id="レイヤー-1">
+<path d="M90.0674 466.502C90.0674 259.395 257.768 91.5018 464.636 91.5018C671.505 91.5018 839.205 259.395 839.205 466.502C839.205 673.609 671.505 841.502 464.636 841.502C257.768 841.502 90.0674 673.609 90.0674 466.502Z" fill="#f8f8f8" fill-rule="nonzero" filter="url(#Filter)" opacity="1" stroke="none"/>
+<path d="M458.438 66.0312C332.599 66.3954 212.11 126.257 136.094 230.812C42.535 359.496 34.1227 531.4 114.688 668.594C195.252 805.787 349.479 882.204 507.438 863.188L507.406 862.969C514.375 861.911 520.717 858.238 525.062 852.562C529.573 846.671 531.592 839.166 530.688 831.719C529.783 824.272 526.041 817.484 520.25 812.844C515.907 809.364 510.692 807.312 505.281 806.875C503.478 806.729 501.634 806.747 499.812 806.969L499.844 807.219C364.468 823.179 232.428 757.622 163.375 640.031C94.178 522.196 101.392 374.557 181.75 264.031C262.108 153.505 400.318 101.109 533.75 130.594C665.361 159.677 767.462 263.006 795.469 394.5C795.538 396.196 795.709 397.91 796.094 399.625C799.542 415.014 814.789 424.694 830.156 421.25C844.877 417.951 854.227 403.805 851.969 389.094C851.889 388.572 851.892 388.054 851.781 387.531C851.737 387.312 851.701 387.094 851.656 386.875C820.339 231.795 700.559 109.636 545.938 75.4688C516.809 69.0321 487.477 65.9472 458.438 66.0312Z" fill="#8bb7e8" fill-rule="nonzero" filter="url(#Filter_2)" opacity="1" stroke="#000000" stroke-linecap="butt" stroke-linejoin="round" stroke-opacity="0" stroke-width="4.86845"/>
+<g opacity="1">
+<path d="M592.403 768.027C593.053 766.752 593.323 763.68 595.353 762.222C597.208 760.89 600.765 761.095 602.719 761.403L721.952 853.64C725.373 856.422 732.855 860.824 710.233 874.176L622.87 916.652C590.015 932.626 553.766 902.133 563.88 867.029L592.403 768.027Z" fill="#ffe3cf" fill-rule="nonzero" filter="url(#Filter_3)" opacity="1" stroke="#000000" stroke-linecap="butt" stroke-linejoin="round" stroke-opacity="0" stroke-width="4.93271"/>
+<path d="M562.676 874.458L562.676 874.458C585.203 882.263 604.327 897.639 616.787 917.965L617.41 918.981L564.76 945.763C554.205 951.132 542.371 941.209 545.817 929.879L562.676 874.458Z" fill="#7a6e65" fill-rule="nonzero" filter="url(#Filter_4)" opacity="1" stroke="#000000" stroke-linecap="butt" stroke-linejoin="round" stroke-opacity="0" stroke-width="4.93271"/>
+<path d="M892.466 443.551C862.551 438.338 835.608 455.514 816.304 481.696C823.736 486.546 938.317 578.113 945.307 583.234C953.888 573.069 965.33 557.756 967.645 525.07C970.025 491.467 936.21 451.175 892.466 443.551Z" fill="#fb84a8" fill-rule="nonzero" filter="url(#Filter_5)" opacity="1" stroke="#000000" stroke-linecap="butt" stroke-linejoin="round" stroke-opacity="0" stroke-width="4.91727"/>
+<path d="M594.189 763.475L795.18 508.631L923.93 610.174L722.939 865.018L692.726 861.445L681.77 829.896L647.908 827.893L636.062 791.091L604.233 788.905L594.189 763.475Z" fill="#8bb7e8" fill-rule="nonzero" filter="url(#Filter_6)" opacity="1" stroke="#000000" stroke-linecap="butt" stroke-linejoin="round" stroke-opacity="0" stroke-width="4.93271"/>
+<path d="M816.368 480.482L946.162 581.682L923.357 610.93L793.563 509.73L816.368 480.482Z" fill="#f7e7c6" fill-rule="nonzero" filter="url(#Filter_7)" opacity="1" stroke="#000000" stroke-linecap="butt" stroke-linejoin="round" stroke-opacity="0" stroke-width="4.93271"/>
+</g>
+<path d="M340.386 217.004C307.391 217.004 280.664 243.764 280.664 276.759L280.664 656.278C280.664 658.34 280.766 660.358 280.97 662.366C280.998 662.642 281.04 662.908 281.072 663.182C281.669 668.377 282.972 673.344 284.813 678.045C285.003 678.528 285.156 679.03 285.357 679.507C285.361 679.517 285.353 679.531 285.357 679.541C292.163 695.609 305.806 708.079 322.632 713.313C326.127 714.4 329.744 715.162 333.482 715.592C333.745 715.622 334 715.667 334.264 715.694C336.283 715.9 338.312 716 340.386 716L454.592 716C459.57 716 464.514 715.772 469.454 715.456C527.924 711.712 583.285 686.09 624.948 642.946C670.132 596.157 695.52 532.672 695.519 466.502C695.519 400.332 670.132 336.88 624.948 290.091C583.172 246.83 527.623 221.148 468.978 217.514C464.195 217.217 459.41 217.003 454.592 217.004L340.386 217.004ZM400.141 348.345C400.141 341.811 405.438 336.515 411.971 336.515L454.32 336.515C454.47 336.515 454.592 336.637 454.592 336.787L454.592 336.787C487.818 336.787 519.659 350.447 543.154 374.776C566.649 399.106 579.851 432.095 579.851 466.502C579.851 500.909 566.649 533.932 543.154 558.261C519.659 582.59 487.818 596.251 454.592 596.25L454.592 596.25C454.592 596.401 454.47 596.522 454.32 596.522L408.474 596.522C403.872 596.522 400.141 592.792 400.141 588.19L400.141 348.345Z" fill="#8bb7e8" fill-rule="nonzero" opacity="1" stroke="none"/>
+</g>
+</svg>
