@@ -66,6 +66,8 @@ h1 {
   box-shadow: 0 24px 70px rgba(35, 79, 71, .13);
 }
 
+.app-card + .app-card { margin-top: 24px; }
+
 .app-mark {
   display: grid;
   width: 108px;
@@ -79,6 +81,13 @@ h1 {
   font-weight: 700;
   box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .08);
 }
+
+.classroom-mark { background: #c85c76; }
+.classroom-button { background: #b94d68; }
+.classroom-button:hover { background: #963a51; }
+.classroom56-mark { background: #428cbf; }
+.classroom56-button { background: #377da9; }
+.classroom56-button:hover { background: #2b6388; }
 
 .app-copy h2 {
   margin: 7px 0 10px;
