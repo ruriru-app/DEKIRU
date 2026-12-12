@@ -1711,6 +1711,17 @@ nav button.active{color:var(--accent);font-weight:700}
 .dc-study-face-switch button{
   height:90px!important;
 }
+#dcStudyOpenClose{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:3px;
+  line-height:1.2;
+  white-space:nowrap;
+}
+#dcStudyOpenClose small{font-size:.8em}
+#dcStudyOpenClose[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}
 .dc-study-timeup-backdrop{
   position:fixed;inset:0;z-index:1090;
   background:rgba(248,247,244,.76);
@@ -2437,7 +2448,10 @@ body.dc-modal-open{overflow:hidden}
 </section>
 
 <section class="screen" id="studyMode"><div id="dcStudyReadyWrap"><div class="dc-study-status-card"><div class="dc-study-status-head"><strong>今日のカード</strong><span id="dcStudyStatusTotal">0枚</span><em id="dcStudyStatusState">1セット目進行中</em></div><div class="dc-progress-flow" id="dcStudyStatusPlan"></div></div><div class="dc-study-head" style="display:none"><div><div class="kicker">学習モード</div><h2 id="dcStudySetTitle"></h2><p id="dcStudySetMeta"></p></div><div class="dc-study-timer" id="dcStudyTimer">--:--</div></div><div id="dcStudyReady" class="dc-study-ready"><h3>覚える時間を選びましょう</h3><p>スタートするとカードが表示され、カウントダウンが始まります。</p><div class="dc-study-time-options"><button data-sec="15" onclick="dc59Select(this,15)"><strong id="dcHard"></strong><span>ハード</span><small>1枚15秒</small></button><button class="selected" data-sec="20" onclick="dc59Select(this,20)"><strong id="dcRec"></strong><span>おすすめ</span><small>1枚20秒</small></button><button data-sec="30" onclick="dc59Select(this,30)"><strong id="dcSlow"></strong><span>ゆっくり</span><small>1枚30秒</small></button></div><button class="primary dc-study-start" onclick="dc60Start()">スタート</button></div><button class="secondary-btn dc-mode-back" onclick="dc59Leave()">モード選択へ戻る</button></div>
-<div id="dcStudyActive" class="dc-study-session" hidden><div class="dc-study-session-top"><div class="dc-study-session-title"><strong>覚える</strong><div id="dcStudyProgressBoxes" class="dc-study-progress"></div><span id="dcStudyTotalCount" class="dc-study-total"></span></div><div class="dc-study-session-timer"><span>残り</span><strong id="dcStudyTimerActive">--:--</strong></div></div><div class="dc-study-grid" id="dcStudyGrid"></div><div id="dcStudyTimeupBackdrop" class="dc-study-timeup-backdrop" hidden></div><div id="dcStudyTimeup" class="dc-study-timeup" hidden><strong>タイムリミットです。</strong><span>次にどうするか選んでください。</span><div class="dc-timeup-actions"><button class="primary" onclick="dc63GoPractice()">仕分けるに進む</button><button onclick="dc63AddOneMinute()">あと1分だけ学習モードに戻る</button><button onclick="dc63BackToModes()">モード選択に戻る</button></div></div><div class="dc-study-session-tools dc-study-session-tools-five"><div class="dc-study-face-switch"><button id="dcFaceFront" class="active" onclick="dc78SelectFace('en')">表</button><button id="dcFaceBack" onclick="dc78SelectFace('ja')">裏</button></div><button id="dcStudyOpenClose" onclick="dc78ToggleOpen()">開く</button><button onclick="dc78ResetStudy()">リセット</button><button onclick="dc78ShuffleStudy()">シャッフル</button></div><button class="dc-study-finish-early" type="button" onclick="dc70FinishStudyEarly()">学習を切り上げる</button></div></section>
+<div id="dcStudyActive" class="dc-study-session" hidden><div class="dc-study-session-top"><div class="dc-study-session-title"><strong>覚える</strong><div id="dcStudyProgressBoxes" class="dc-study-progress"></div><span id="dcStudyTotalCount" class="dc-study-total"></span></div><div class="dc-study-session-timer"><span>残り</span><strong id="dcStudyTimerActive">--:--</strong></div></div><div class="dc-study-grid" id="dcStudyGrid"></div><div id="dcStudyTimeupBackdrop" class="dc-study-timeup-backdrop" hidden></div><div id="dcStudyTimeup" class="dc-study-timeup" hidden><strong>タイムリミットです。</strong><span>次にどうするか選んでください。</span><div class="dc-timeup-actions"><button class="primary" onclick="dc63GoPractice()">仕分けるに進む</button><button onclick="dc63AddOneMinute()">あと1分だけ学習モードに戻る</button><button onclick="dc63BackToModes()">モード選択に戻る</button></div></div><div class="dc-study-session-tools dc-study-session-tools-five"><div class="dc-study-face-switch"><button id="dcFaceFront" class="active" onclick="dc78SelectFace('en')">表</button><button id="dcFaceBack" onclick="dc78SelectFace('ja')">裏</button></div><button type="button" id="dcStudyOpenClose" aria-pressed="false" onclick="dc78ToggleOpen()">
+  <span>両面</span>
+  <small>発音確認</small>
+</button><button onclick="dc78ResetStudy()">リセット</button><button onclick="dc78ShuffleStudy()">シャッフル</button></div><button class="dc-study-finish-early" type="button" onclick="dc70FinishStudyEarly()">学習を切り上げる</button></div></section>
 
 <section class="screen" id="practiceMode">
   <div class="dc-practice-shell">
@@ -5652,7 +5666,7 @@ function dc58OpenStudyMode(cards){
   document.getElementById('dcStudyTimeup').hidden=true;
   document.getElementById('dcStudyTimer').textContent='--:--';
 
-  if(typeof dc78!=='undefined'){dc78.open=false;dc78.face='en'}
+  if(typeof dc78!=='undefined'){dcSetStudyBothSides(false);dc78.face='en'}
   const today=typeof dc56ReadToday==='function'?dc56ReadToday():null;
   const total=today?.cardIds?.length||0;
   const statusTotal=document.getElementById('dcStudyStatusTotal');
@@ -5678,10 +5692,8 @@ function dc60Start(){
   dc62DismissTimeup();
   dc60OriginalOrder.ids=cards.map(card=>card.id);
   if(typeof dc78!=='undefined'){
-    dc78.open=false;
+    dcSetStudyBothSides(false);
     dc78.face='en';
-    const openButton=document.getElementById('dcStudyOpenClose');
-    if(openButton)openButton.textContent='開く';
   }
   document.body.classList.add('dc-study-running-body');
   document.getElementById('studyMode').classList.add('dc-study-running');
@@ -6435,8 +6447,15 @@ dc76Finish=function(){
 };
 function dc77RetryAgainSetup(){dc76.source=dc76.again.slice();dc77ReopenFinishSetup()}
 const dc78={open:false,face:'en'};
-function dc78SelectFace(f){dc78.face=f;dc78.open=false;document.getElementById('dcStudyOpenClose').textContent='開く';document.getElementById('dcFaceFront')?.classList.toggle('active',f==='en');document.getElementById('dcFaceBack')?.classList.toggle('active',f==='ja');dc58StudyState.cards.forEach(c=>dc58StudyState.faces[c.id]=f);dc78RenderStudy()}
-function dc78ToggleOpen(){dc78.open=!dc78.open;document.getElementById('dcStudyOpenClose').textContent=dc78.open?'閉じる':'開く';dc78RenderStudy()}
+function dc78SelectFace(f){dc78.face=f;dcSetStudyBothSides(false);document.getElementById('dcFaceFront')?.classList.toggle('active',f==='en');document.getElementById('dcFaceBack')?.classList.toggle('active',f==='ja');dc58StudyState.cards.forEach(c=>dc58StudyState.faces[c.id]=f);dc78RenderStudy()}
+function dcSetStudyBothSides(show){
+  dc78.open=show;
+  document.getElementById('dcStudyOpenClose').setAttribute('aria-pressed',String(show));
+}
+function dc78ToggleOpen(){
+  dcSetStudyBothSides(!dc78.open);
+  dc78RenderStudy();
+}
 function dc78RenderStudy(){const h=document.getElementById('dcStudyGrid');if(!h)return;h.classList.toggle('dc-study-open',dc78.open);h.innerHTML='';dc58StudyState.cards.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='dc-study-card';if(dc78.open){b.innerHTML='<span class="dc-study-open-side"></span><span class="dc-study-open-side"></span>';const q=b.querySelectorAll('.dc-study-open-side');q[0].textContent=c.en||'';q[1].textContent=c.ja||''}else{const f=dc58StudyState.faces[c.id]||dc78.face;b.dataset.face=f;b.innerHTML=`<span class="dc-study-card-no">${dcEscapeHtml(c.no||'')}</span><span class="dc-study-card-main"></span>`;b.querySelector('.dc-study-card-main').textContent=f==='en'?(c.en||''):(c.ja||'');b.onclick=()=>{dc58StudyState.faces[c.id]=f==='en'?'ja':'en';dc78RenderStudy()}}h.appendChild(b)})}
 dc58RenderStudy=dc78RenderStudy;
 function dc78ShuffleStudy(){if(!dc78.open)dc58StudyState.cards.forEach(c=>dc58StudyState.faces[c.id]=dc78.face);for(let i=dc58StudyState.cards.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[dc58StudyState.cards[i],dc58StudyState.cards[j]]=[dc58StudyState.cards[j],dc58StudyState.cards[i]]}dc78RenderStudy()}
