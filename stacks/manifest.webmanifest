@@ -1,0 +1,20 @@
+{
+  "name": "DEKIRU STACKS",
+  "short_name": "STACKS",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "icons/stacks-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/stacks-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
